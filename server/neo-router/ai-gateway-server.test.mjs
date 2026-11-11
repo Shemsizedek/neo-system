@@ -243,3 +243,56 @@ test('project transfer APIs preserve round-trip lineage', async () => {
     r=await request(server,'/api/ai/projects/p1/transfers'); const hist=await r.json(); assert.equal(hist.transfers.length,2); assert.equal(hist.transfers[0].previousTransferId,'e1')
   })
 })
+
+test('execute returns the NEO response envelope and never exposes the raw provider body', async () => {
+  const providerRouter = {
+    health() { return { ok: true, configured: ['openai'], providers: [{ id: 'openai', configured: true }], capabilities: ['reasoning'] } },
+    async execute(mission) {
+      return {
+        status: 'completed',
+        route: 'openai',
+        missionId: mission.missionId,
+        failures: [{ provider: 'anthropic', message: 'Provider request failed (503)' }],
+        result: { provider: 'openai', model: 'gpt-5', text: 'envelope answer', responseId: 'resp_env', raw: { id: 'provider-internal-body', usage: { input_tokens: 21, output_tokens: 9 } } },
+      }
+    },
+  }
+
+  await withServer(() => createNeoAiGatewayServer({ router: providerRouter, resolveTrustedIdentity: trusted }), async (server) => {
+    const response = await request(server, '/api/ai/execute', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ objective: 'Reason about the ledger', capability: 'reasoning' }),
+    })
+    assert.equal(response.status, 200)
+    const text = await response.text()
+    assert.equal(text.includes('provider-internal-body'), false, 'raw provider body must not reach the client')
+
+    const body = JSON.parse(text)
+    assert.equal(body.result.text, 'envelope answer')
+    assert.equal(body.result.responseId, 'resp_env')
+    assert.equal('raw' in body.result, false)
+    assert.equal(body.envelope.version, 'neo-ai-response-v1')
+    assert.match(body.envelope.requestId, /^NEO-REQ-[0-9a-f-]{36}$/)
+    assert.equal(typeof body.envelope.latencyMs, 'number')
+    assert.deepEqual(body.envelope.usage, { inputTokens: 21, outputTokens: 9, totalTokens: 30 })
+    assert.equal(body.envelope.provenance.provider, 'openai')
+    assert.equal(body.envelope.provenance.fallbackUsed, true)
+    assert.deepEqual(body.envelope.provenance.failedProviders, ['anthropic'])
+  })
+})
+
+test('approval-gated execute responses also carry a request id for auditing', async () => {
+  await withServer(() => createNeoAiGatewayServer({ router, resolveTrustedIdentity: trusted }), async (server) => {
+    const response = await request(server, '/api/ai/execute', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ objective: 'Publish change', capability: 'frontend', actions: ['publish'] }),
+    })
+    assert.equal(response.status, 202)
+    const body = await response.json()
+    assert.equal(body.status, 'awaiting_approval')
+    assert.match(body.envelope.requestId, /^NEO-REQ-/)
+    assert.equal('usage' in body.envelope, false)
+  })
+})
