@@ -25,16 +25,13 @@ function evidenceReferences(input, label) {
     if (!validId(item.id) || !EVIDENCE_KINDS.has(item.kind)) throw new TypeError('invalid evidence id or kind');
     if (!cleanText(item.reference, 500) || !HASH.test(item.sha256 || '')) throw new TypeError('evidence reference and SHA-256 digest required');
     return Object.freeze({
-      id: item.id,
-      kind: item.kind,
-      reference: item.reference.trim(),
-      sha256: item.sha256,
-      source: cleanText(item.source, 120) ? item.source.trim() : 'unspecified'
+      id: item.id, kind: item.kind, reference: item.reference.trim(),
+      sha256: item.sha256, source: cleanText(item.source, 120) ? item.source.trim() : 'unspecified'
     });
   });
 }
 
-export function createCivitasRecords({ now = () => Date.now(), verifyReconciliationSource } = {}) {
+export function createCivitasRecords({ now = () => Date.now(), authenticator, verifyReconciliationSource } = {}) {
   const participants = new Map();
   const sites = new Map();
   const milestones = new Map();
@@ -46,14 +43,16 @@ export function createCivitasRecords({ now = () => Date.now(), verifyReconciliat
   let auditSequence = 0;
 
   const timestamp = () => new Date(now()).toISOString();
+  const authorize = (session, action, resourceOwnerId) => {
+    if (!authenticator || typeof authenticator.authorize !== 'function') throw new Error('NEOPass authenticator not configured');
+    const grant = authenticator.authorize({ session, action, resourceOwnerId });
+    if (!grant.allowed) throw new Error('unauthorized: ' + grant.reason);
+    return grant.subject;
+  };
   const appendAudit = (type, entityId, actorId, payload) => {
     const event = {
-      sequence: ++auditSequence,
-      type,
-      entityId,
-      actorId,
-      occurredAt: timestamp(),
-      payloadDigest: digest(payload)
+      sequence: ++auditSequence, type, entityId, actorId,
+      occurredAt: timestamp(), payloadDigest: digest(payload)
     };
     audit.push(Object.freeze({ ...event, digest: digest(event) }));
   };
@@ -66,9 +65,10 @@ export function createCivitasRecords({ now = () => Date.now(), verifyReconciliat
     return sites.get(id);
   };
 
-  function registerParticipant({ id, subjectId, displayLabel, jurisdiction, housingPriority = 'homeless-first' } = {}) {
-    if (!validId(id) || !cleanText(subjectId, 255) || !cleanText(displayLabel, 80) || !cleanText(jurisdiction, 120)) {
-      throw new TypeError('participant id, NEOPass subject reference, display label and jurisdiction required');
+  function registerParticipant({ session, id, displayLabel, jurisdiction, housingPriority = 'homeless-first' } = {}) {
+    const subjectId = authorize(session, 'participant.enroll.self', session?.subject);
+    if (!validId(id) || !cleanText(displayLabel, 80) || !cleanText(jurisdiction, 120)) {
+      throw new TypeError('participant id, display label and jurisdiction required');
     }
     if (!['homeless-first', 'standard'].includes(housingPriority)) throw new TypeError('invalid housing priority');
     if (participants.has(id)) throw new Error('duplicate participant');
@@ -76,8 +76,8 @@ export function createCivitasRecords({ now = () => Date.now(), verifyReconciliat
     const record = Object.freeze({
       id, subjectId, displayLabel: displayLabel.trim(), jurisdiction: jurisdiction.trim(),
       housingPriority, housingPriorityStatus: 'pending-review',
-      identityStatus: 'pending-neopass-verification',
-      consentStatus: 'pending', participantStatus: 'draft',
+      identityStatus: 'neopass-session-verified-at-enrollment',
+      consentStatus: 'pending', participantStatus: 'pending-consent',
       createdAt: timestamp()
     });
     participants.set(id, record);
@@ -85,17 +85,37 @@ export function createCivitasRecords({ now = () => Date.now(), verifyReconciliat
     return copy(record);
   }
 
-  function listParticipants() {
+  function recordParticipantConsent({ session, participantId, consentReference } = {}) {
+    const current = requireKnownParticipant(participantId);
+    const actor = authorize(session, 'participant.read.self', current.subjectId);
+    if (!cleanText(consentReference, 500)) throw new TypeError('consent record reference required');
+    const updated = Object.freeze({
+      ...current, consentStatus: 'recorded', consentReference: consentReference.trim(),
+      participantStatus: 'enrolled', consentRecordedAt: timestamp()
+    });
+    participants.set(participantId, updated);
+    appendAudit('participant.consent-recorded', participantId, actor, { consentReference: digest(consentReference) });
+    return copy(updated);
+  }
+
+  function listParticipants({ session, participantId } = {}) {
+    if (participantId) {
+      const participant = requireKnownParticipant(participantId);
+      authorize(session, 'participant.read.self', participant.subjectId);
+      return [copy(participant)];
+    }
+    authorize(session, 'participant.read.any');
     return [...participants.values()].map(copy);
   }
 
   function registerHousingSite({
-    id, address, jurisdiction, ownershipClaimReference, submittedBy,
+    session, id, address, jurisdiction, ownershipClaimReference,
     parcelReference = null, ownershipEvidence = [], permitEvidence = []
   } = {}) {
+    const submittedBy = authorize(session, 'housing-site.register');
     if (!validId(id) || !cleanText(address, 300) || !cleanText(jurisdiction, 120) ||
-        !cleanText(ownershipClaimReference, 500) || !validId(submittedBy)) {
-      throw new TypeError('site id, address, jurisdiction, ownership claim reference and submitter required');
+        !cleanText(ownershipClaimReference, 500)) {
+      throw new TypeError('site id, address, jurisdiction and ownership claim reference required');
     }
     if (sites.has(id)) throw new Error('duplicate housing site');
     const ownership = evidenceReferences(ownershipEvidence, 'ownershipEvidence');
@@ -103,8 +123,8 @@ export function createCivitasRecords({ now = () => Date.now(), verifyReconciliat
     const record = Object.freeze({
       id, address: address.trim(), jurisdiction: jurisdiction.trim(),
       parcelReference: cleanText(parcelReference, 160) ? parcelReference.trim() : null,
-      ownershipClaimReference: ownershipClaimReference.trim(),
-      submittedBy, ownershipEvidence: Object.freeze(ownership), permitEvidence: Object.freeze(permits),
+      ownershipClaimReference: ownershipClaimReference.trim(), submittedBy,
+      ownershipEvidence: Object.freeze(ownership), permitEvidence: Object.freeze(permits),
       ownershipStatus: 'pending-review', permitStatus: 'pending-review',
       siteStatus: ownership.length || permits.length ? 'submitted-pending-review' : 'pending-evidence',
       verifiedAt: null, verifiedBy: null, createdAt: timestamp()
@@ -114,9 +134,10 @@ export function createCivitasRecords({ now = () => Date.now(), verifyReconciliat
     return copy(record);
   }
 
-  function reviewHousingSite({ siteId, reviewerId, ownershipDecision, permitDecision } = {}) {
+  function reviewHousingSite({ session, siteId, ownershipDecision, permitDecision } = {}) {
     const current = requireKnownSite(siteId);
-    if (!validId(reviewerId) || reviewerId === current.submittedBy) throw new Error('independent reviewer required');
+    const reviewerId = authorize(session, 'housing-site.verify');
+    if (reviewerId === current.submittedBy) throw new Error('independent reviewer required');
     const decisions = ['pending', 'verified', 'rejected'];
     if (!decisions.includes(ownershipDecision) || !decisions.includes(permitDecision)) throw new TypeError('invalid site review decision');
     if (ownershipDecision === 'verified' && current.ownershipEvidence.length === 0) throw new Error('ownership evidence required');
@@ -124,33 +145,38 @@ export function createCivitasRecords({ now = () => Date.now(), verifyReconciliat
     const rejected = ownershipDecision === 'rejected' || permitDecision === 'rejected';
     const verified = ownershipDecision === 'verified' && permitDecision === 'verified';
     const updated = Object.freeze({
-      ...current,
-      ownershipStatus: ownershipDecision,
-      permitStatus: permitDecision,
+      ...current, ownershipStatus: ownershipDecision, permitStatus: permitDecision,
       siteStatus: rejected ? 'rejected' : verified ? 'verified' : 'pending-review',
-      verifiedAt: verified ? timestamp() : null,
-      verifiedBy: verified ? reviewerId : null,
-      lastReviewedAt: timestamp(),
-      lastReviewedBy: reviewerId
+      verifiedAt: verified ? timestamp() : null, verifiedBy: verified ? reviewerId : null,
+      lastReviewedAt: timestamp(), lastReviewedBy: reviewerId
     });
     sites.set(siteId, updated);
     appendAudit('housing-site.reviewed', siteId, reviewerId, { ownershipDecision, permitDecision, siteStatus: updated.siteStatus });
     return copy(updated);
   }
 
-  function listHousingSites() {
+  function listHousingSites({ session } = {}) {
+    authorize(session, 'housing-site.read');
     return [...sites.values()].map(copy);
   }
 
   function addConstructionMilestone({
-    id, siteId, participantId, milestoneType, description, submittedBy, evidence = []
+    session, id, siteId, participantId, milestoneType, description, evidence = []
   } = {}) {
-    if (!validId(id) || !validId(submittedBy) || !cleanText(milestoneType, 60) || !cleanText(description, 1000)) {
-      throw new TypeError('milestone id, type, description and submitter required');
+    if (!validId(id) || !cleanText(milestoneType, 60) || !cleanText(description, 1000)) {
+      throw new TypeError('milestone id, type and description required');
     }
-    requireKnownSite(siteId);
-    requireKnownParticipant(participantId);
+    const site = requireKnownSite(siteId);
+    if (site.siteStatus !== 'verified') throw new Error('verified site ownership and permit evidence required before construction');
+    const participant = requireKnownParticipant(participantId);
+    if (participant.participantStatus !== 'enrolled') throw new Error('participant consent and enrollment required');
     if (milestones.has(id)) throw new Error('duplicate construction milestone');
+    let submittedBy;
+    try {
+      submittedBy = authorize(session, 'milestone.submit.self', participant.subjectId);
+    } catch {
+      submittedBy = authorize(session, 'milestone.submit.site');
+    }
     const references = evidenceReferences(evidence, 'evidence');
     if (references.length === 0) throw new Error('verifiable evidence reference required');
     const record = Object.freeze({
@@ -163,12 +189,12 @@ export function createCivitasRecords({ now = () => Date.now(), verifyReconciliat
     return copy(record);
   }
 
-  function reviewConstructionMilestone({ milestoneId, reviewerId, decision, officialInspectionReference = null } = {}) {
+  function reviewConstructionMilestone({ session, milestoneId, decision, officialInspectionReference = null } = {}) {
     const current = milestones.get(milestoneId);
     if (!current) throw new Error('unknown construction milestone');
-    if (!validId(reviewerId) || reviewerId === current.submittedBy) throw new Error('independent milestone verifier required');
+    const reviewerId = authorize(session, 'milestone.verify');
+    if (reviewerId === current.submittedBy) throw new Error('independent milestone verifier required');
     if (!['pending', 'verified', 'rejected'].includes(decision)) throw new TypeError('invalid milestone decision');
-    if (decision === 'verified' && current.evidence.length === 0) throw new Error('milestone evidence required');
     const updated = Object.freeze({
       ...current,
       status: decision === 'verified' ? 'verified' : decision === 'rejected' ? 'rejected' : 'pending-verification',
@@ -182,41 +208,51 @@ export function createCivitasRecords({ now = () => Date.now(), verifyReconciliat
     return copy(updated);
   }
 
-  function listConstructionMilestones() {
+  function listConstructionMilestones({ session, participantId } = {}) {
+    if (participantId) {
+      const participant = requireKnownParticipant(participantId);
+      authorize(session, 'milestone.read.self', participant.subjectId);
+      return [...milestones.values()].filter(item => item.participantId === participantId).map(copy);
+    }
+    authorize(session, 'milestone.read.any');
     return [...milestones.values()].map(copy);
   }
 
   function appendWageEntry({
-    id, idempotencyKey, participantId, amount, currency, jurisdiction, sourceReference
+    session, id, idempotencyKey, participantId, amount, currency, jurisdiction, sourceReference
   } = {}) {
+    const recordedBy = authorize(session, 'ledger.record');
     if (!validId(id) || !validId(idempotencyKey) || !cleanText(currency, 3) ||
         !/^[A-Z]{3}$/.test(currency) || !cleanText(jurisdiction, 120) || !cleanText(sourceReference, 500)) {
       throw new TypeError('wage entry identifiers, ISO currency, jurisdiction and source reference required');
     }
-    requireKnownParticipant(participantId);
+    const participant = requireKnownParticipant(participantId);
+    if (participant.participantStatus !== 'enrolled') throw new Error('participant enrollment and consent required');
     const units = decimalUnits(amount);
     if (wageEntries.has(id) || [...wageEntries.values()].some(item => item.idempotencyKey === idempotencyKey)) {
       throw new Error('duplicate wage entry or idempotency key');
     }
     const record = Object.freeze({
       id, idempotencyKey, participantId, amount, currency, jurisdiction: jurisdiction.trim(),
-      sourceReference: sourceReference.trim(), status: 'recorded-unreconciled',
+      sourceReference: sourceReference.trim(), recordedBy, status: 'recorded-unreconciled',
       paymentStatus: 'not-executed', releaseEnabled: false, legalReviewStatus: 'not-assessed',
       createdAt: timestamp(), amountUnits: units.toString()
     });
     wageEntries.set(id, record);
-    appendAudit('wage-ledger.entry-recorded', id, participantId, record);
+    appendAudit('wage-ledger.entry-recorded', id, recordedBy, record);
     return copy(record);
   }
 
   function appendHousingCreditEntry({
-    id, idempotencyKey, participantId, units, unitCode = 'HOUSING_CREDIT', siteId, sourceReference
+    session, id, idempotencyKey, participantId, units, unitCode = 'HOUSING_CREDIT', siteId, sourceReference
   } = {}) {
+    const recordedBy = authorize(session, 'ledger.record');
     if (!validId(id) || !validId(idempotencyKey) || !/^[A-Z][A-Z0-9_]{1,31}$/.test(unitCode) ||
         !cleanText(sourceReference, 500)) {
       throw new TypeError('housing-credit identifiers, unit code and source reference required');
     }
-    requireKnownParticipant(participantId);
+    const participant = requireKnownParticipant(participantId);
+    if (participant.participantStatus !== 'enrolled') throw new Error('participant enrollment and consent required');
     if (siteId !== undefined && siteId !== null) requireKnownSite(siteId);
     const amountUnits = decimalUnits(units);
     if (housingCredits.has(id) || [...housingCredits.values()].some(item => item.idempotencyKey === idempotencyKey)) {
@@ -224,20 +260,21 @@ export function createCivitasRecords({ now = () => Date.now(), verifyReconciliat
     }
     const record = Object.freeze({
       id, idempotencyKey, participantId, units, unitCode, siteId: siteId ?? null,
-      sourceReference: sourceReference.trim(), status: 'recorded-unreconciled',
+      sourceReference: sourceReference.trim(), recordedBy, status: 'recorded-unreconciled',
       usdValue: null, deedEquity: false, redeemable: false, transferEnabled: false,
       createdAt: timestamp(), amountUnits: amountUnits.toString()
     });
     housingCredits.set(id, record);
-    appendAudit('housing-credit-ledger.entry-recorded', id, participantId, record);
+    appendAudit('housing-credit-ledger.entry-recorded', id, recordedBy, record);
     return copy(record);
   }
 
-  async function reconcileLedger({ id, ledger, source, sourceRecords, reviewerId } = {}) {
-    if (!validId(id) || !validId(reviewerId) || !['wages', 'housing-credits'].includes(ledger) ||
+  async function reconcileLedger({ session, id, ledger, source, sourceRecords } = {}) {
+    const reviewerId = authorize(session, 'ledger.reconcile');
+    if (!validId(id) || !['wages', 'housing-credits'].includes(ledger) ||
         !source || typeof source !== 'object' || !cleanText(source.system, 120) ||
         !cleanText(source.recordSetReference, 500) || !Array.isArray(sourceRecords)) {
-      throw new TypeError('reconciliation id, reviewer, ledger, independent source and records required');
+      throw new TypeError('reconciliation id, ledger, independent source and records required');
     }
     if (reconciliations.has(id)) throw new Error('duplicate reconciliation');
     if (typeof verifyReconciliationSource !== 'function') {
@@ -257,13 +294,16 @@ export function createCivitasRecords({ now = () => Date.now(), verifyReconciliat
     const local = [...(ledger === 'wages' ? wageEntries : housingCredits).values()];
     const externalByKey = new Map();
     const duplicateExternalKeys = new Set();
+    const discrepancies = [];
     for (const entry of sourceRecords) {
-      if (!entry || !validId(entry.idempotencyKey)) continue;
+      if (!entry || !validId(entry.idempotencyKey)) {
+        discrepancies.push({ reason: 'invalid_external_record' });
+        continue;
+      }
       if (externalByKey.has(entry.idempotencyKey)) duplicateExternalKeys.add(entry.idempotencyKey);
       externalByKey.set(entry.idempotencyKey, entry);
     }
     const matched = [];
-    const discrepancies = [];
     for (const entry of local) {
       const external = externalByKey.get(entry.idempotencyKey);
       if (!external) {
@@ -274,9 +314,14 @@ export function createCivitasRecords({ now = () => Date.now(), verifyReconciliat
         discrepancies.push({ id: entry.id, reason: 'duplicate_external_record' });
         continue;
       }
-      const same = ledger === 'wages'
-        ? decimalUnits(String(external.amount)) === decimalUnits(entry.amount) && external.currency === entry.currency
-        : decimalUnits(String(external.units)) === decimalUnits(entry.units) && external.unitCode === entry.unitCode;
+      let same = false;
+      try {
+        same = ledger === 'wages'
+          ? decimalUnits(String(external.amount)) === decimalUnits(entry.amount) && external.currency === entry.currency
+          : decimalUnits(String(external.units)) === decimalUnits(entry.units) && external.unitCode === entry.unitCode;
+      } catch {
+        same = false;
+      }
       if (!same || external.sourceReference !== entry.sourceReference) {
         discrepancies.push({ id: entry.id, reason: 'amount_currency_or_source_mismatch' });
       } else {
@@ -301,21 +346,28 @@ export function createCivitasRecords({ now = () => Date.now(), verifyReconciliat
     return copy(result);
   }
 
-  function listLedgerEntries({ ledger } = {}) {
-    if (ledger === 'wages') return [...wageEntries.values()].map(copy);
-    if (ledger === 'housing-credits') return [...housingCredits.values()].map(copy);
-    throw new TypeError('ledger must be wages or housing-credits');
+  function listLedgerEntries({ session, ledger, participantId } = {}) {
+    const store = ledger === 'wages' ? wageEntries : ledger === 'housing-credits' ? housingCredits : null;
+    if (!store) throw new TypeError('ledger must be wages or housing-credits');
+    if (participantId) {
+      const participant = requireKnownParticipant(participantId);
+      authorize(session, 'ledger.read.self', participant.subjectId);
+      return [...store.values()].filter(item => item.participantId === participantId).map(copy);
+    }
+    authorize(session, 'ledger.read.any');
+    return [...store.values()].map(copy);
   }
 
   function registerPartner({
-    id, organizationName, jurisdiction, partnerType, authorizedSignatoryReference,
-    agreementReference, agreementSha256, effectiveAt, expiresAt, submittedBy
+    session, id, organizationName, jurisdiction, partnerType, authorizedSignatoryReference,
+    agreementReference, agreementSha256, effectiveAt, expiresAt
   } = {}) {
+    const submittedBy = authorize(session, 'partner.submit');
     if (!validId(id) || !cleanText(organizationName, 200) || !cleanText(jurisdiction, 120) ||
         !['government', 'nonprofit', 'community-organization', 'other'].includes(partnerType) ||
         !cleanText(authorizedSignatoryReference, 500) || !cleanText(agreementReference, 500) ||
-        !HASH.test(agreementSha256 || '') || !validId(submittedBy)) {
-      throw new TypeError('partner identity, jurisdiction, signatory, agreement evidence and submitter required');
+        !HASH.test(agreementSha256 || '')) {
+      throw new TypeError('partner identity, jurisdiction, signatory and agreement evidence required');
     }
     const start = Date.parse(effectiveAt);
     const end = Date.parse(expiresAt);
@@ -335,10 +387,11 @@ export function createCivitasRecords({ now = () => Date.now(), verifyReconciliat
     return copy(record);
   }
 
-  function reviewPartner({ partnerId, reviewerId, authorityDecision, agreementDecision } = {}) {
+  function reviewPartner({ session, partnerId, authorityDecision, agreementDecision } = {}) {
     const current = partners.get(partnerId);
     if (!current) throw new Error('unknown partner');
-    if (!validId(reviewerId) || reviewerId === current.submittedBy) throw new Error('independent partner reviewer required');
+    const reviewerId = authorize(session, 'partner.verify');
+    if (reviewerId === current.submittedBy) throw new Error('independent partner reviewer required');
     if (!['pending', 'verified', 'rejected'].includes(authorityDecision) ||
         !['pending', 'verified', 'rejected'].includes(agreementDecision)) throw new TypeError('invalid partner review decision');
     const rejected = authorityDecision === 'rejected' || agreementDecision === 'rejected';
@@ -361,26 +414,28 @@ export function createCivitasRecords({ now = () => Date.now(), verifyReconciliat
     return copy(updated);
   }
 
-  function listPartners() {
+  function listPartners({ session } = {}) {
+    authorize(session, 'partner.read');
     return [...partners.values()].map(copy);
   }
 
-  function listAuditEvents() {
+  function listAuditEvents({ session } = {}) {
+    authorize(session, 'audit.read');
     return audit.map(copy);
   }
 
   return Object.freeze({
-    registerParticipant, listParticipants,
+    registerParticipant, recordParticipantConsent, listParticipants,
     registerHousingSite, reviewHousingSite, listHousingSites,
     addConstructionMilestone, reviewConstructionMilestone, listConstructionMilestones,
     appendWageEntry, appendHousingCreditEntry, listLedgerEntries, reconcileLedger,
-    registerPartner, reviewPartner, listPartners,
-    listAuditEvents,
+    registerPartner, reviewPartner, listPartners, listAuditEvents,
     capabilities() {
       return Object.freeze({
         storage: 'memory-only',
+        authenticatorConfigured: Boolean(authenticator && typeof authenticator.authorize === 'function'),
+        liveNeopassConnectionVerified: false,
         participantDatabaseConnected: false,
-        neopassConnected: false,
         housingEvidenceIndependentlyVerified: false,
         officialPermitsVerified: false,
         milestoneEvidenceIndependentlyVerified: false,
