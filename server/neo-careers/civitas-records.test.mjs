@@ -102,7 +102,7 @@ test('consent is required before participant work can be recorded', async () => 
 test('housing site evidence stays pending until an independent verifier approves both evidence classes', async () => {
   const h = harness();
   const { site, steward, verifier } = await verifiedSite(h);
-  assert.equal(site.siteStatus, 'verified');
+  assert.equal(site.siteStatus, 'review-verified');
   assert.equal(h.records.listHousingSites({ session: steward })[0].verifiedBy, verifier.subject);
   assert.throws(() => h.records.reviewHousingSite({
     session: steward, siteId: 'site-1', ownershipDecision: 'verified', permitDecision: 'verified'
@@ -150,7 +150,7 @@ test('construction milestones require an enrolled participant, verified site and
     session: verifier, milestoneId: 'mile-3', decision: 'verified',
     officialInspectionReference: 'inspection-ref-3'
   });
-  assert.equal(verified.status, 'verified');
+  assert.equal(verified.status, 'review-verified');
   assert.equal(verified.officialInspectionReference, 'inspection-ref-3');
 });
 
@@ -254,7 +254,7 @@ test('government and nonprofit partner agreements require separate submission an
     session: reviewer, partnerId: 'partner-1',
     authorityDecision: 'verified', agreementDecision: 'verified'
   });
-  assert.equal(active.partnerStatus, 'active');
+  assert.equal(active.partnerStatus, 'review-approved-pending-activation');
   assert.equal(h.records.listPartners({ session: reviewer })[0].verifiedBy, reviewer.subject);
 });
 
