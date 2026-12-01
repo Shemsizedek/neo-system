@@ -40,6 +40,10 @@ async function enrollParticipant(h) {
   h.records.recordParticipantConsent({
     session, participantId: 'participant-1', consentReference: 'consent-vault-1'
   });
+  const consentReviewer = await h.login('consent-reviewer-1', ['participant-reviewer']);
+  h.records.reviewParticipantConsent({
+    session: consentReviewer, participantId: 'participant-1', decision: 'verified'
+  });
   return session;
 }
 
@@ -86,6 +90,26 @@ test('participant subject cannot be linked to duplicate participant records', as
   assert.throws(() => h.records.registerParticipant({
     session, id: 'participant-2', displayLabel: 'Duplicate', jurisdiction: 'US-NC'
   }), /subject already linked/);
+});
+
+test('participant consent requires a separate reviewer before enrollment', async () => {
+  const h = harness();
+  const participant = await h.login('np-sub-consent', ['participant']);
+  h.records.registerParticipant({
+    session: participant, id: 'participant-consent', displayLabel: 'Consent Pending', jurisdiction: 'US-NC'
+  });
+  h.records.recordParticipantConsent({
+    session: participant, participantId: 'participant-consent', consentReference: 'consent-vault-pending'
+  });
+  assert.throws(() => h.records.reviewParticipantConsent({
+    session: participant, participantId: 'participant-consent', decision: 'verified'
+  }), /unauthorized: insufficient_role/);
+  const reviewer = await h.login('participant-reviewer', ['participant-reviewer']);
+  const reviewed = h.records.reviewParticipantConsent({
+    session: reviewer, participantId: 'participant-consent', decision: 'verified'
+  });
+  assert.equal(reviewed.consentStatus, 'verified');
+  assert.equal(reviewed.participantStatus, 'enrolled');
 });
 
 test('consent is required before participant work can be recorded', async () => {
@@ -164,6 +188,10 @@ test('participant cannot submit milestones for another participant', async () =>
   });
   h.records.recordParticipantConsent({
     session: secondSession, participantId: 'participant-2', consentReference: 'consent-vault-2'
+  });
+  h.records.reviewParticipantConsent({
+    session: await h.login('consent-reviewer-2', ['participant-reviewer']),
+    participantId: 'participant-2', decision: 'verified'
   });
   assert.throws(() => h.records.addConstructionMilestone({
     session: participantSession, id: 'mile-4', siteId: 'site-4', participantId: 'participant-2',
