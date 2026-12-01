@@ -1,28 +1,30 @@
 import { createHash } from 'node:crypto';
 
 const ROLES = Object.freeze([
-  'participant',
-  'employer',
-  'site-steward',
-  'evidence-verifier',
-  'payroll-reviewer',
-  'partner-contact',
-  'partner-reviewer',
-  'administrator'
+  'participant', 'employer', 'site-steward', 'evidence-verifier',
+  'payroll-reviewer', 'partner-contact', 'partner-reviewer', 'administrator'
 ]);
 const ROLE_SET = new Set(ROLES);
 const POLICIES = Object.freeze({
+  'participant.enroll.self': { roles: ['participant'], ownerOnly: true },
   'participant.read.self': { roles: ['participant'], ownerOnly: true },
   'participant.read.any': { roles: ['administrator'], ownerOnly: false },
   'housing-site.register': { roles: ['site-steward', 'administrator'], ownerOnly: false },
+  'housing-site.read': { roles: ['site-steward', 'evidence-verifier', 'administrator'], ownerOnly: false },
   'housing-site.verify': { roles: ['evidence-verifier', 'administrator'], ownerOnly: false },
-  'milestone.submit': { roles: ['participant', 'site-steward'], ownerOnly: false },
+  'milestone.submit.self': { roles: ['participant'], ownerOnly: true },
+  'milestone.submit.site': { roles: ['site-steward', 'administrator'], ownerOnly: false },
+  'milestone.read.self': { roles: ['participant'], ownerOnly: true },
+  'milestone.read.any': { roles: ['site-steward', 'evidence-verifier', 'administrator'], ownerOnly: false },
   'milestone.verify': { roles: ['evidence-verifier', 'administrator'], ownerOnly: false },
+  'ledger.record': { roles: ['payroll-reviewer', 'administrator'], ownerOnly: false },
   'ledger.read.self': { roles: ['participant'], ownerOnly: true },
-  'ledger.review': { roles: ['payroll-reviewer', 'administrator'], ownerOnly: false },
+  'ledger.read.any': { roles: ['payroll-reviewer', 'administrator'], ownerOnly: false },
   'ledger.reconcile': { roles: ['payroll-reviewer', 'administrator'], ownerOnly: false },
   'partner.submit': { roles: ['partner-contact', 'administrator'], ownerOnly: false },
-  'partner.verify': { roles: ['partner-reviewer', 'administrator'], ownerOnly: false }
+  'partner.read': { roles: ['partner-reviewer', 'administrator'], ownerOnly: false },
+  'partner.verify': { roles: ['partner-reviewer', 'administrator'], ownerOnly: false },
+  'audit.read': { roles: ['administrator'], ownerOnly: false }
 });
 
 const tokenDigest = token => createHash('sha256').update(token).digest('hex');
@@ -51,9 +53,7 @@ export function createNeoPassAuthenticator({
       // This must be an operator-controlled JOSE/JWKS adapter that verifies the signature.
       // It must reject unsigned tokens, disallowed algorithms, invalid key use and key/issuer mismatch.
       claims = await verifySignedToken(accessToken, {
-        issuer,
-        audience,
-        jwksUri,
+        issuer, audience, jwksUri,
         algorithms: ['RS256', 'ES256'],
         clockToleranceSeconds: 60
       });
@@ -84,7 +84,7 @@ export function createNeoPassAuthenticator({
 
     let assignedRoles;
     try {
-      // Roles are resolved from the server-side authority, never copied from caller-controlled token claims.
+      // Roles are resolved from the server-side authority, never copied from token claims.
       assignedRoles = await resolveRoles({ subject: claims.sub, issuer });
     } catch {
       return Object.freeze({ ok: false, reason: 'role_resolution_failed' });
@@ -95,12 +95,8 @@ export function createNeoPassAuthenticator({
 
     const roles = Object.freeze([...new Set(assignedRoles)]);
     const session = Object.freeze({
-      subject: claims.sub,
-      issuer,
-      audience,
-      expiresAt: claims.exp,
-      roles,
-      sessionId: tokenDigest(accessToken)
+      subject: claims.sub, issuer, audience, expiresAt: claims.exp,
+      roles, sessionId: tokenDigest(accessToken)
     });
     sessions.set(session, true);
     return Object.freeze({ ok: true, session });
