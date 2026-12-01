@@ -2,13 +2,14 @@ import { createHash } from 'node:crypto';
 
 const ROLES = Object.freeze([
   'participant', 'employer', 'site-steward', 'evidence-verifier',
-  'payroll-reviewer', 'partner-contact', 'partner-reviewer', 'administrator'
+  'payroll-reviewer', 'partner-contact', 'partner-reviewer', 'participant-reviewer', 'administrator'
 ]);
 const ROLE_SET = new Set(ROLES);
 const POLICIES = Object.freeze({
   'participant.enroll.self': { roles: ['participant'], ownerOnly: true },
   'participant.read.self': { roles: ['participant'], ownerOnly: true },
   'participant.read.any': { roles: ['administrator'], ownerOnly: false },
+  'participant.consent.verify': { roles: ['participant-reviewer', 'administrator'], ownerOnly: false },
   'housing-site.register': { roles: ['site-steward', 'administrator'], ownerOnly: false },
   'housing-site.read': { roles: ['site-steward', 'evidence-verifier', 'administrator'], ownerOnly: false },
   'housing-site.verify': { roles: ['evidence-verifier', 'administrator'], ownerOnly: false },
