@@ -145,9 +145,12 @@ test('participant cannot submit milestones for another participant', async () =>
   const h = harness();
   const participantSession = await enrollParticipant(h);
   await verifiedSite(h, 'site-4');
+  const secondSession = await h.login('np-sub-2', ['participant']);
   h.records.registerParticipant({
-    session: await h.login('np-sub-2', ['participant']),
-    id: 'participant-2', displayLabel: 'Builder Two', jurisdiction: 'US-NC'
+    session: secondSession, id: 'participant-2', displayLabel: 'Builder Two', jurisdiction: 'US-NC'
+  });
+  h.records.recordParticipantConsent({
+    session: secondSession, participantId: 'participant-2', consentReference: 'consent-vault-2'
   });
   assert.throws(() => h.records.addConstructionMilestone({
     session: participantSession, id: 'mile-4', siteId: 'site-4', participantId: 'participant-2',
