@@ -171,11 +171,16 @@ export function createCivitasRecords({ now = () => Date.now(), authenticator, ve
     const participant = requireKnownParticipant(participantId);
     if (participant.participantStatus !== 'enrolled') throw new Error('participant consent and enrollment required');
     if (milestones.has(id)) throw new Error('duplicate construction milestone');
+    const selfGrant = authenticator?.authorize?.({
+      session, action: 'milestone.submit.self', resourceOwnerId: participant.subjectId
+    });
     let submittedBy;
-    try {
-      submittedBy = authorize(session, 'milestone.submit.self', participant.subjectId);
-    } catch {
-      submittedBy = authorize(session, 'milestone.submit.site');
+    if (selfGrant?.allowed) {
+      submittedBy = selfGrant.subject;
+    } else {
+      const siteGrant = authenticator?.authorize?.({ session, action: 'milestone.submit.site' });
+      if (siteGrant?.allowed) submittedBy = siteGrant.subject;
+      else throw new Error('unauthorized: ' + (selfGrant?.reason === 'resource_owner_mismatch' ? selfGrant.reason : siteGrant?.reason ?? 'untrusted_session'));
     }
     const references = evidenceReferences(evidence, 'evidence');
     if (references.length === 0) throw new Error('verifiable evidence reference required');
