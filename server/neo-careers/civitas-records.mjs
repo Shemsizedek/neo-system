@@ -150,8 +150,10 @@ export function createCivitasRecords({ now = () => Date.now(), authenticator, ve
     const rejected = ownershipDecision === 'rejected' || permitDecision === 'rejected';
     const verified = ownershipDecision === 'verified' && permitDecision === 'verified';
     const updated = Object.freeze({
-      ...current, ownershipStatus: ownershipDecision, permitStatus: permitDecision,
-      siteStatus: rejected ? 'rejected' : verified ? 'verified' : 'pending-review',
+      ...current,
+      ownershipStatus: ownershipDecision === 'verified' ? 'review-verified' : ownershipDecision,
+      permitStatus: permitDecision === 'verified' ? 'review-verified' : permitDecision,
+      siteStatus: rejected ? 'rejected' : verified ? 'review-verified' : 'pending-review',
       verifiedAt: verified ? timestamp() : null, verifiedBy: verified ? reviewerId : null,
       lastReviewedAt: timestamp(), lastReviewedBy: reviewerId
     });
@@ -172,7 +174,7 @@ export function createCivitasRecords({ now = () => Date.now(), authenticator, ve
       throw new TypeError('milestone id, type and description required');
     }
     const site = requireKnownSite(siteId);
-    if (site.siteStatus !== 'verified') throw new Error('verified site ownership and permit evidence required before construction');
+    if (site.siteStatus !== 'review-verified') throw new Error('independently review-verified site ownership and permit evidence required before construction');
     const participant = requireKnownParticipant(participantId);
     if (participant.participantStatus !== 'enrolled') throw new Error('participant consent and enrollment required');
     if (milestones.has(id)) throw new Error('duplicate construction milestone');
@@ -207,7 +209,7 @@ export function createCivitasRecords({ now = () => Date.now(), authenticator, ve
     if (!['pending', 'verified', 'rejected'].includes(decision)) throw new TypeError('invalid milestone decision');
     const updated = Object.freeze({
       ...current,
-      status: decision === 'verified' ? 'verified' : decision === 'rejected' ? 'rejected' : 'pending-verification',
+      status: decision === 'verified' ? 'review-verified' : decision === 'rejected' ? 'rejected' : 'pending-verification',
       verifierId: decision === 'verified' ? reviewerId : null,
       verifiedAt: decision === 'verified' ? timestamp() : null,
       officialInspectionReference: cleanText(officialInspectionReference, 500) ? officialInspectionReference.trim() : null,
@@ -411,11 +413,13 @@ export function createCivitasRecords({ now = () => Date.now(), authenticator, ve
     const expiry = Date.parse(current.expiresAt);
     const partnerStatus = rejected ? 'rejected'
       : !verified ? 'pending-review'
-      : currentTime < effective ? 'verified-not-effective'
+      : currentTime < effective ? 'review-approved-not-effective'
       : currentTime >= expiry ? 'expired'
-      : 'active';
+      : 'review-approved-pending-activation';
     const updated = Object.freeze({
-      ...current, authorityStatus: authorityDecision, agreementStatus: agreementDecision,
+      ...current,
+      authorityStatus: authorityDecision === 'verified' ? 'review-verified' : authorityDecision,
+      agreementStatus: agreementDecision === 'verified' ? 'review-verified' : agreementDecision,
       partnerStatus, verifiedBy: verified ? reviewerId : null,
       verifiedAt: verified ? timestamp() : null, lastReviewedAt: timestamp()
     });
