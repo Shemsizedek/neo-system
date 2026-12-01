@@ -5,10 +5,7 @@ import { createNeoPassAuthenticator } from './neopass-auth.mjs';
 const issuer = 'https://identity.example.org';
 const audience = 'neo-careers';
 const jwksUri = 'https://identity.example.org/.well-known/jwks.json';
-const validClaims = {
-  iss: issuer, aud: audience, sub: 'subject-neo-001',
-  iat: 900, exp: 2000, roles: ['administrator']
-};
+const validClaims = { iss: issuer, aud: audience, sub: 'subject-neo-001', iat: 900, exp: 2000, roles: ['administrator'] };
 
 function configured(overrides = {}) {
   return createNeoPassAuthenticator({
@@ -33,6 +30,7 @@ test('signed-token adapter and server role resolver produce an opaque session', 
   assert.equal(result.session.subject, 'subject-neo-001');
   assert.deepEqual(result.session.roles, ['participant']);
   assert.equal(auth.authorize({ session: result.session, action: 'participant.read.self', resourceOwnerId: 'subject-neo-001' }).allowed, true);
+  assert.equal(auth.authorize({ session: result.session, action: 'participant.enroll.self', resourceOwnerId: 'subject-neo-001' }).allowed, true);
 });
 
 test('token claims cannot self-assign privileged roles', async () => {
@@ -81,4 +79,15 @@ test('participant access is owner-scoped and expired sessions are denied', async
   assert.equal(auth.authorize({ session: result.session, action: 'participant.read.self', resourceOwnerId: 'someone-else' }).reason, 'resource_owner_mismatch');
   clock = 3000 * 1000;
   assert.equal(auth.authorize({ session: result.session, action: 'participant.read.self', resourceOwnerId: 'subject-neo-001' }).reason, 'expired_session');
+});
+
+test('site stewards and reviewers receive distinct permissions', async () => {
+  const steward = configured({ resolveRoles: async () => ['site-steward'] });
+  const verifier = configured({ resolveRoles: async () => ['evidence-verifier'] });
+  const a = await steward.authenticate('c'.repeat(40));
+  const b = await verifier.authenticate('d'.repeat(40));
+  assert.equal(steward.authorize({ session: a.session, action: 'housing-site.register' }).allowed, true);
+  assert.equal(steward.authorize({ session: a.session, action: 'housing-site.verify' }).allowed, false);
+  assert.equal(verifier.authorize({ session: b.session, action: 'housing-site.verify' }).allowed, true);
+  assert.equal(verifier.authorize({ session: b.session, action: 'ledger.record' }).allowed, false);
 });
