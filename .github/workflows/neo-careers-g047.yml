@@ -2,8 +2,12 @@ name: NEO Careers G047 Contract Tests
 on:
   pull_request:
     paths:
-      - 'server/neo-careers/**'
+      - 'server/neo-careers/neopass-auth.mjs'
+      - 'server/neo-careers/neopass-auth.test.mjs'
+      - 'server/neo-careers/civitas-records.mjs'
+      - 'server/neo-careers/civitas-records.test.mjs'
       - '.github/workflows/neo-careers-g047.yml'
+      - 'package.json'
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,4 +21,4 @@ jobs:
         with:
           node-version: '24'
       - name: NEOPass and Civitas record contracts
-        run: node --test server/neo-careers/*.test.mjs
+        run: node --test server/neo-careers/neopass-auth.test.mjs server/neo-careers/civitas-records.test.mjs
