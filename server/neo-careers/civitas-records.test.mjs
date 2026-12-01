@@ -109,6 +109,19 @@ test('housing site evidence stays pending until an independent verifier approves
   }), /unauthorized: insufficient_role/);
 });
 
+test('housing-site evidence types are separated between ownership and permits', async () => {
+  const h = harness();
+  const steward = await h.login('steward-site-kinds', ['site-steward']);
+  assert.throws(() => h.records.registerHousingSite({
+    session: steward, id: 'site-kinds', address: '1 Example Way', jurisdiction: 'US-NC',
+    ownershipClaimReference: 'claim-kinds', ownershipEvidence: [evidence('photo-not-deed', 'photo')]
+  }), /invalid evidence id or kind for ownershipEvidence/);
+  assert.throws(() => h.records.registerHousingSite({
+    session: steward, id: 'site-kinds-2', address: '2 Example Way', jurisdiction: 'US-NC',
+    ownershipClaimReference: 'claim-kinds-2', permitEvidence: [evidence('deed-not-permit', 'deed')]
+  }), /invalid evidence id or kind for permitEvidence/);
+});
+
 test('site ownership or permit verification cannot pass without the corresponding evidence', async () => {
   const h = harness();
   const steward = await h.login('steward-site-2', ['site-steward']);
