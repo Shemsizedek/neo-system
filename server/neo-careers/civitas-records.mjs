@@ -22,7 +22,12 @@ function evidenceReferences(input, label) {
   if (!Array.isArray(input)) throw new TypeError(label + ' must be an array');
   return input.map(item => {
     if (!item || typeof item !== 'object' || Array.isArray(item)) throw new TypeError('invalid evidence reference');
-    if (!validId(item.id) || !EVIDENCE_KINDS.has(item.kind)) throw new TypeError('invalid evidence id or kind');
+    const allowedKinds = label === 'ownershipEvidence'
+      ? new Set(['deed', 'title-report', 'lease', 'owner-authorization'])
+      : label === 'permitEvidence'
+        ? new Set(['permit', 'inspection'])
+        : EVIDENCE_KINDS;
+    if (!validId(item.id) || !allowedKinds.has(item.kind)) throw new TypeError('invalid evidence id or kind for ' + label);
     if (!cleanText(item.reference, 500) || !HASH.test(item.sha256 || '')) throw new TypeError('evidence reference and SHA-256 digest required');
     return Object.freeze({
       id: item.id, kind: item.kind, reference: item.reference.trim(),
@@ -441,13 +446,15 @@ export function createCivitasRecords({ now = () => Date.now(), authenticator, ve
         authenticatorConfigured: Boolean(authenticator && typeof authenticator.authorize === 'function'),
         liveNeopassConnectionVerified: false,
         participantDatabaseConnected: false,
-        housingEvidenceIndependentlyVerified: false,
-        officialPermitsVerified: false,
-        milestoneEvidenceIndependentlyVerified: false,
+        housingEvidenceReviewWorkflowAvailable: true,
+        externalOwnershipAuthorityConnected: false,
+        externalPermitAuthorityConnected: false,
+        milestoneEvidenceReviewWorkflowAvailable: true,
         wagePaymentExecution: false,
         housingCreditTransfers: false,
         deedEquityCreation: false,
-        partnerAgreementsIndependentlyVerified: false,
+        partnerAgreementReviewWorkflowAvailable: true,
+        externalPartnerAuthorityRegistryConnected: false,
         reconciliationVerifierConfigured: typeof verifyReconciliationSource === 'function'
       });
     }
