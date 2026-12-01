@@ -457,7 +457,7 @@ export function createCivitasRecords({ now = () => Date.now(), authenticator, ve
   }
 
   return Object.freeze({
-    registerParticipant, recordParticipantConsent, listParticipants,
+    registerParticipant, recordParticipantConsent, reviewParticipantConsent, listParticipants,
     registerHousingSite, reviewHousingSite, listHousingSites,
     addConstructionMilestone, reviewConstructionMilestone, listConstructionMilestones,
     appendWageEntry, appendHousingCreditEntry, listLedgerEntries, reconcileLedger,
