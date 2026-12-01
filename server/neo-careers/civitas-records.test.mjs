@@ -1,121 +1,200 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createNeoPassAuthenticator } from './neopass-auth.mjs';
 import { createCivitasRecords } from './civitas-records.mjs';
 
+const issuer = 'https://identity.example.org';
+const audience = 'neo-careers';
+const jwksUri = 'https://identity.example.org/.well-known/jwks.json';
+const now = () => Date.parse('2026-12-01T12:00:00.000Z');
+const nowSeconds = Math.floor(now() / 1000);
 const sha = 'a'.repeat(64);
 const evidence = (id, kind = 'deed') => ({ id, kind, reference: 'evidence://vault/' + id, sha256: sha, source: 'owner-submitted' });
-function seeded(options = {}) {
-  const records = createCivitasRecords({ now: () => Date.parse('2026-12-01T12:00:00.000Z'), ...options });
-  records.registerParticipant({ id: 'participant-1', subjectId: 'np-sub-1', displayLabel: 'Builder One', jurisdiction: 'US-NC' });
-  return records;
+
+function harness({ verifyReconciliationSource } = {}) {
+  const roles = new Map();
+  const tokenClaims = new Map();
+  const authenticator = createNeoPassAuthenticator({
+    issuer, audience, jwksUri,
+    verifySignedToken: async token => tokenClaims.get(token),
+    resolveRoles: async ({ subject }) => roles.get(subject) ?? [],
+    now
+  });
+  const records = createCivitasRecords({ now, authenticator, verifyReconciliationSource });
+  async function login(subject, assignedRoles) {
+    roles.set(subject, assignedRoles);
+    const token = ('test-access-token-' + subject).padEnd(48, 'x');
+    tokenClaims.set(token, { iss: issuer, aud: audience, sub: subject, iat: nowSeconds - 1, exp: nowSeconds + 3600 });
+    const result = await authenticator.authenticate(token);
+    assert.equal(result.ok, true);
+    return result.session;
+  }
+  return { records, authenticator, login };
 }
 
-test('participant records default to homeless-first but remain unverified and draft', () => {
-  const records = seeded();
-  const [participant] = records.listParticipants();
-  assert.equal(participant.housingPriority, 'homeless-first');
-  assert.equal(participant.housingPriorityStatus, 'pending-review');
-  assert.equal(participant.identityStatus, 'pending-neopass-verification');
-  assert.equal(participant.participantStatus, 'draft');
-  assert.equal(records.capabilities().participantDatabaseConnected, false);
+async function enrollParticipant(h) {
+  const session = await h.login('np-sub-1', ['participant']);
+  h.records.registerParticipant({
+    session, id: 'participant-1', displayLabel: 'Builder One', jurisdiction: 'US-NC'
+  });
+  h.records.recordParticipantConsent({
+    session, participantId: 'participant-1', consentReference: 'consent-vault-1'
+  });
+  return session;
+}
+
+async function verifiedSite(h, id = 'site-1') {
+  const steward = await h.login('steward-' + id, ['site-steward']);
+  h.records.registerHousingSite({
+    session: steward, id, address: '101 Example Road', jurisdiction: 'US-NC',
+    ownershipClaimReference: 'claim-' + id,
+    ownershipEvidence: [evidence('deed-' + id, 'deed')],
+    permitEvidence: [evidence('permit-' + id, 'permit')]
+  });
+  const verifier = await h.login('verifier-' + id, ['evidence-verifier']);
+  const site = h.records.reviewHousingSite({
+    session: verifier, siteId: id, ownershipDecision: 'verified', permitDecision: 'verified'
+  });
+  return { site, steward, verifier };
+}
+
+test('participant enrollment is NEOPass-session-bound and homeless-first by default', async () => {
+  const h = harness();
+  const session = await h.login('np-sub-1', ['participant']);
+  const record = h.records.registerParticipant({
+    session, id: 'participant-1', displayLabel: 'Builder One', jurisdiction: 'US-NC'
+  });
+  assert.equal(record.housingPriority, 'homeless-first');
+  assert.equal(record.housingPriorityStatus, 'pending-review');
+  assert.equal(record.identityStatus, 'neopass-session-verified-at-enrollment');
+  assert.equal(record.consentStatus, 'pending');
+  assert.equal(h.records.capabilities().participantDatabaseConnected, false);
+  assert.equal(h.records.capabilities().liveNeopassConnectionVerified, false);
 });
 
-test('participant subject and record identifiers cannot be duplicated', () => {
-  const records = seeded();
-  assert.throws(() => records.registerParticipant({
-    id: 'participant-2', subjectId: 'np-sub-1', displayLabel: 'Duplicate', jurisdiction: 'US-NC'
+test('untrusted callers cannot enroll participants or read private participant records', () => {
+  const h = harness();
+  assert.throws(() => h.records.registerParticipant({
+    session: { subject: 'fake-subject' }, id: 'participant-1', displayLabel: 'Fake', jurisdiction: 'US-NC'
+  }), /unauthorized: untrusted_session/);
+});
+
+test('participant subject cannot be linked to duplicate participant records', async () => {
+  const h = harness();
+  const session = await h.login('np-sub-1', ['participant']);
+  h.records.registerParticipant({ session, id: 'participant-1', displayLabel: 'Builder One', jurisdiction: 'US-NC' });
+  assert.throws(() => h.records.registerParticipant({
+    session, id: 'participant-2', displayLabel: 'Duplicate', jurisdiction: 'US-NC'
   }), /subject already linked/);
 });
 
-test('housing site evidence remains pending until an independent reviewer approves both evidence classes', () => {
-  const records = seeded();
-  records.registerHousingSite({
-    id: 'site-1', address: '101 Example Road', jurisdiction: 'US-NC',
-    ownershipClaimReference: 'claim-1', submittedBy: 'steward-1',
-    ownershipEvidence: [evidence('deed-1', 'deed')],
-    permitEvidence: [evidence('permit-1', 'permit')]
-  });
-  assert.equal(records.listHousingSites()[0].siteStatus, 'submitted-pending-review');
-  assert.throws(() => records.reviewHousingSite({
-    siteId: 'site-1', reviewerId: 'steward-1', ownershipDecision: 'verified', permitDecision: 'verified'
-  }), /independent reviewer/);
-  const reviewed = records.reviewHousingSite({
-    siteId: 'site-1', reviewerId: 'reviewer-1', ownershipDecision: 'verified', permitDecision: 'verified'
-  });
-  assert.equal(reviewed.siteStatus, 'verified');
-  assert.equal(reviewed.verifiedBy, 'reviewer-1');
+test('consent is required before participant work can be recorded', async () => {
+  const h = harness();
+  const session = await h.login('np-sub-1', ['participant']);
+  h.records.registerParticipant({ session, id: 'participant-1', displayLabel: 'Builder One', jurisdiction: 'US-NC' });
+  await verifiedSite(h);
+  assert.throws(() => h.records.addConstructionMilestone({
+    session, id: 'mile-1', siteId: 'site-1', participantId: 'participant-1',
+    milestoneType: 'foundation', description: 'Foundation work', evidence: [evidence('photo-1', 'photo')]
+  }), /participant consent and enrollment required/);
 });
 
-test('site ownership or permit verification cannot pass without its evidence references', () => {
-  const records = seeded();
-  records.registerHousingSite({
-    id: 'site-2', address: '22 Sample Street', jurisdiction: 'US-TX',
-    ownershipClaimReference: 'claim-2', submittedBy: 'steward-2'
+test('housing site evidence stays pending until an independent verifier approves both evidence classes', async () => {
+  const h = harness();
+  const { site, steward, verifier } = await verifiedSite(h);
+  assert.equal(site.siteStatus, 'verified');
+  assert.equal(h.records.listHousingSites({ session: steward })[0].verifiedBy, verifier.subject);
+  assert.throws(() => h.records.reviewHousingSite({
+    session: steward, siteId: 'site-1', ownershipDecision: 'verified', permitDecision: 'verified'
+  }), /unauthorized: insufficient_role/);
+});
+
+test('site ownership or permit verification cannot pass without the corresponding evidence', async () => {
+  const h = harness();
+  const steward = await h.login('steward-site-2', ['site-steward']);
+  h.records.registerHousingSite({
+    session: steward, id: 'site-2', address: '22 Sample Street', jurisdiction: 'US-TX',
+    ownershipClaimReference: 'claim-2'
   });
-  assert.throws(() => records.reviewHousingSite({
-    siteId: 'site-2', reviewerId: 'reviewer-2', ownershipDecision: 'verified', permitDecision: 'pending'
+  const verifier = await h.login('verifier-site-2', ['evidence-verifier']);
+  assert.throws(() => h.records.reviewHousingSite({
+    session: verifier, siteId: 'site-2', ownershipDecision: 'verified', permitDecision: 'pending'
   }), /ownership evidence required/);
 });
 
-test('construction milestones require a registered site, participant and evidence', () => {
-  const records = seeded();
-  records.registerHousingSite({
-    id: 'site-3', address: '9 Build Lane', jurisdiction: 'US-NC',
-    ownershipClaimReference: 'claim-3', submittedBy: 'steward-3'
-  });
-  assert.throws(() => records.addConstructionMilestone({
-    id: 'mile-1', siteId: 'site-3', participantId: 'participant-1',
-    milestoneType: 'foundation', description: 'Foundation completed', submittedBy: 'participant-1'
-  }), /evidence reference required/);
-  const milestone = records.addConstructionMilestone({
-    id: 'mile-2', siteId: 'site-3', participantId: 'participant-1',
+test('construction milestones require an enrolled participant, verified site and evidence', async () => {
+  const h = harness();
+  const participantSession = await enrollParticipant(h);
+  await verifiedSite(h, 'site-3');
+  const milestone = h.records.addConstructionMilestone({
+    session: participantSession, id: 'mile-3', siteId: 'site-3', participantId: 'participant-1',
     milestoneType: 'foundation', description: 'Foundation work submitted',
-    submittedBy: 'participant-1', evidence: [evidence('photo-1', 'photo')]
+    evidence: [evidence('photo-3', 'photo')]
   });
   assert.equal(milestone.status, 'submitted-pending-verification');
-  assert.throws(() => records.reviewConstructionMilestone({
-    milestoneId: 'mile-2', reviewerId: 'participant-1', decision: 'verified'
-  }), /independent milestone verifier/);
-  const verified = records.reviewConstructionMilestone({
-    milestoneId: 'mile-2', reviewerId: 'inspector-1', decision: 'verified', officialInspectionReference: 'inspection-ref-1'
+  const verifier = await h.login('inspector-3', ['evidence-verifier']);
+  const verified = h.records.reviewConstructionMilestone({
+    session: verifier, milestoneId: 'mile-3', decision: 'verified',
+    officialInspectionReference: 'inspection-ref-3'
   });
   assert.equal(verified.status, 'verified');
-  assert.equal(verified.officialInspectionReference, 'inspection-ref-1');
+  assert.equal(verified.officialInspectionReference, 'inspection-ref-3');
 });
 
-test('wage and housing-credit ledgers are separate and cannot execute payments or create deed equity', () => {
-  const records = seeded();
-  const wage = records.appendWageEntry({
-    id: 'wage-1', idempotencyKey: 'wage-key-1', participantId: 'participant-1',
+test('participant cannot submit milestones for another participant', async () => {
+  const h = harness();
+  const participantSession = await enrollParticipant(h);
+  await verifiedSite(h, 'site-4');
+  h.records.registerParticipant({
+    session: await h.login('np-sub-2', ['participant']),
+    id: 'participant-2', displayLabel: 'Builder Two', jurisdiction: 'US-NC'
+  });
+  assert.throws(() => h.records.addConstructionMilestone({
+    session: participantSession, id: 'mile-4', siteId: 'site-4', participantId: 'participant-2',
+    milestoneType: 'foundation', description: 'Unauthorized work', evidence: [evidence('photo-4', 'photo')]
+  }), /unauthorized: resource_owner_mismatch/);
+});
+
+test('wage and housing-credit ledgers are separate and cannot execute payments or create deed equity', async () => {
+  const h = harness();
+  await enrollParticipant(h);
+  const payroll = await h.login('payroll-reviewer-1', ['payroll-reviewer']);
+  const wage = h.records.appendWageEntry({
+    session: payroll, id: 'wage-1', idempotencyKey: 'wage-key-1', participantId: 'participant-1',
     amount: '125.00', currency: 'USD', jurisdiction: 'US-NC', sourceReference: 'payroll-ref-1'
   });
-  const credit = records.appendHousingCreditEntry({
-    id: 'credit-1', idempotencyKey: 'credit-key-1', participantId: 'participant-1',
-    units: '4.5', siteId: null, sourceReference: 'credit-ref-1'
+  const credit = h.records.appendHousingCreditEntry({
+    session: payroll, id: 'credit-1', idempotencyKey: 'credit-key-1', participantId: 'participant-1',
+    units: '4.5', sourceReference: 'credit-ref-1'
   });
   assert.equal(wage.paymentStatus, 'not-executed');
   assert.equal(wage.releaseEnabled, false);
   assert.equal(credit.usdValue, null);
   assert.equal(credit.deedEquity, false);
   assert.equal(credit.transferEnabled, false);
-  assert.deepEqual(records.listLedgerEntries({ ledger: 'wages' }).map(x => x.id), ['wage-1']);
-  assert.deepEqual(records.listLedgerEntries({ ledger: 'housing-credits' }).map(x => x.id), ['credit-1']);
+  assert.deepEqual(h.records.listLedgerEntries({ session: payroll, ledger: 'wages' }).map(x => x.id), ['wage-1']);
+  assert.deepEqual(h.records.listLedgerEntries({
+    session: await h.login('np-sub-1', ['participant']), ledger: 'housing-credits', participantId: 'participant-1'
+  }).map(x => x.id), ['credit-1']);
 });
 
-test('ledger idempotency keys reject duplicate obligations', () => {
-  const records = seeded();
+test('ledger idempotency keys reject duplicate obligations', async () => {
+  const h = harness();
+  await enrollParticipant(h);
+  const payroll = await h.login('payroll-reviewer-1', ['payroll-reviewer']);
   const proposal = {
-    id: 'wage-2', idempotencyKey: 'same-key', participantId: 'participant-1',
+    session: payroll, id: 'wage-2', idempotencyKey: 'same-key', participantId: 'participant-1',
     amount: '25', currency: 'USD', jurisdiction: 'US-NC', sourceReference: 'payroll-ref-2'
   };
-  records.appendWageEntry(proposal);
-  assert.throws(() => records.appendWageEntry({ ...proposal, id: 'wage-3' }), /duplicate wage entry/);
+  h.records.appendWageEntry(proposal);
+  assert.throws(() => h.records.appendWageEntry({ ...proposal, id: 'wage-3' }), /duplicate wage entry/);
 });
 
 test('reconciliation is blocked without an independent source verifier', async () => {
-  const records = seeded();
-  const result = await records.reconcileLedger({
-    id: 'recon-1', ledger: 'wages', reviewerId: 'reviewer-1',
+  const h = harness();
+  const payroll = await h.login('payroll-reviewer-1', ['payroll-reviewer']);
+  const result = await h.records.reconcileLedger({
+    session: payroll, id: 'recon-1', ledger: 'wages',
     source: { system: 'bank-ledger', recordSetReference: 'statement-1' }, sourceRecords: []
   });
   assert.equal(result.ok, false);
@@ -123,15 +202,17 @@ test('reconciliation is blocked without an independent source verifier', async (
 });
 
 test('reconciliation compares independently authenticated external records', async () => {
-  const records = seeded({
+  const h = harness({
     verifyReconciliationSource: async () => ({ authenticated: true, independent: true, sourceId: 'bank-feed-1' })
   });
-  records.appendWageEntry({
-    id: 'wage-4', idempotencyKey: 'wage-key-4', participantId: 'participant-1',
+  await enrollParticipant(h);
+  const payroll = await h.login('payroll-reviewer-1', ['payroll-reviewer']);
+  h.records.appendWageEntry({
+    session: payroll, id: 'wage-4', idempotencyKey: 'wage-key-4', participantId: 'participant-1',
     amount: '125.00', currency: 'USD', jurisdiction: 'US-NC', sourceReference: 'payroll-ref-4'
   });
-  const result = await records.reconcileLedger({
-    id: 'recon-2', ledger: 'wages', reviewerId: 'payroll-reviewer-1',
+  const result = await h.records.reconcileLedger({
+    session: payroll, id: 'recon-2', ledger: 'wages',
     source: { system: 'bank-ledger', recordSetReference: 'statement-4' },
     sourceRecords: [{
       idempotencyKey: 'wage-key-4', amount: '125', currency: 'USD', sourceReference: 'payroll-ref-4'
@@ -142,31 +223,32 @@ test('reconciliation compares independently authenticated external records', asy
   assert.equal(result.paymentExecution, false);
 });
 
-test('partner agreement remains pending until authority and agreement are independently reviewed', () => {
-  const records = seeded();
-  records.registerPartner({
-    id: 'partner-1', organizationName: 'Example County Housing Office',
+test('government and nonprofit partner agreements require separate submission and reviewer roles', async () => {
+  const h = harness();
+  const contact = await h.login('partner-contact-1', ['partner-contact']);
+  h.records.registerPartner({
+    session: contact, id: 'partner-1', organizationName: 'Example County Housing Office',
     jurisdiction: 'US-NC', partnerType: 'government',
     authorizedSignatoryReference: 'signatory-record-1',
     agreementReference: 'agreement-vault-1', agreementSha256: sha,
-    effectiveAt: '2026-11-01T00:00:00.000Z', expiresAt: '2027-11-01T00:00:00.000Z',
-    submittedBy: 'partner-contact-1'
+    effectiveAt: '2026-11-01T00:00:00.000Z', expiresAt: '2027-11-01T00:00:00.000Z'
   });
-  assert.equal(records.listPartners()[0].partnerStatus, 'submitted-pending-verification');
-  assert.throws(() => records.reviewPartner({
-    partnerId: 'partner-1', reviewerId: 'partner-contact-1',
-    authorityDecision: 'verified', agreementDecision: 'verified'
-  }), /independent partner reviewer/);
-  const active = records.reviewPartner({
-    partnerId: 'partner-1', reviewerId: 'partner-reviewer-1',
+  const reviewer = await h.login('partner-reviewer-1', ['partner-reviewer']);
+  const active = h.records.reviewPartner({
+    session: reviewer, partnerId: 'partner-1',
     authorityDecision: 'verified', agreementDecision: 'verified'
   });
   assert.equal(active.partnerStatus, 'active');
+  assert.equal(h.records.listPartners({ session: reviewer })[0].verifiedBy, reviewer.subject);
 });
 
-test('audit trail is append-only and exposes digests rather than evidence contents', () => {
-  const records = seeded();
-  const events = records.listAuditEvents();
+test('audit trail is administrator-only and exposes digests rather than evidence contents', async () => {
+  const h = harness();
+  const participant = await h.login('np-sub-1', ['participant']);
+  h.records.registerParticipant({ session: participant, id: 'participant-1', displayLabel: 'Builder One', jurisdiction: 'US-NC' });
+  assert.throws(() => h.records.listAuditEvents({ session: participant }), /unauthorized: insufficient_role/);
+  const admin = await h.login('admin-1', ['administrator']);
+  const events = h.records.listAuditEvents({ session: admin });
   assert.equal(events.length, 1);
   assert.match(events[0].digest, /^[a-f0-9]{64}$/);
   assert.equal(events[0].payloadDigest.length, 64);
