@@ -95,11 +95,29 @@ export function createCivitasRecords({ now = () => Date.now(), authenticator, ve
     const actor = authorize(session, 'participant.read.self', current.subjectId);
     if (!cleanText(consentReference, 500)) throw new TypeError('consent record reference required');
     const updated = Object.freeze({
-      ...current, consentStatus: 'recorded', consentReference: consentReference.trim(),
-      participantStatus: 'enrolled', consentRecordedAt: timestamp()
+      ...current, consentStatus: 'submitted-pending-review', consentReference: consentReference.trim(),
+      participantStatus: 'pending-consent-review', consentRecordedAt: timestamp()
     });
     participants.set(participantId, updated);
-    appendAudit('participant.consent-recorded', participantId, actor, { consentReference: digest(consentReference) });
+    appendAudit('participant.consent-submitted', participantId, actor, { consentReference: digest(consentReference) });
+    return copy(updated);
+  }
+
+  function reviewParticipantConsent({ session, participantId, decision } = {}) {
+    const current = requireKnownParticipant(participantId);
+    const reviewerId = authorize(session, 'participant.consent.verify');
+    if (reviewerId === current.subjectId) throw new Error('independent consent reviewer required');
+    if (!['pending', 'verified', 'rejected'].includes(decision)) throw new TypeError('invalid consent review decision');
+    const updated = Object.freeze({
+      ...current,
+      consentStatus: decision === 'verified' ? 'verified' : decision === 'rejected' ? 'rejected' : 'pending-review',
+      participantStatus: decision === 'verified' ? 'enrolled' : decision === 'rejected' ? 'pending-consent' : 'pending-consent-review',
+      consentVerifiedBy: decision === 'verified' ? reviewerId : null,
+      consentVerifiedAt: decision === 'verified' ? timestamp() : null,
+      consentLastReviewedAt: timestamp()
+    });
+    participants.set(participantId, updated);
+    appendAudit('participant.consent-reviewed', participantId, reviewerId, { decision });
     return copy(updated);
   }
 
