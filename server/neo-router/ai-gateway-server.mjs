@@ -6,6 +6,7 @@ import { buildKnowledgeContext } from './knowledge-context.mjs'
 import { parseMuseHandoff } from './muse-handoff.mjs'
 import { buildMuseBrief } from './muse-brief.mjs'
 import { libraryAsset } from '../holytemples-adapter/adapter.mjs'
+import { createNemoRelayRunner } from './nemo-relay.mjs'
 
 const MAX_BODY_BYTES = 64 * 1024
 
@@ -73,7 +74,10 @@ export function createNeoAiGatewayServer({
   conversationStore,
   providerTelemetryStore,
   museProjectStore,
+  nemoRelayEnabled = env.NEO_NEMO_RELAY_ENABLED === 'true',
+  nemoRelayLoader,
 } = {}) {
+  const runWithNemoRelay = createNemoRelayRunner({ enabled: nemoRelayEnabled, ...(nemoRelayLoader ? { loadRelay: nemoRelayLoader } : {}) })
   return http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? '/', 'http://neo.local')
@@ -282,7 +286,7 @@ export function createNeoAiGatewayServer({
           mission.perspectiveContext = [mission.perspectiveContext, knowledge.context].filter(Boolean).join('\n\n')
         }
         const approved = body.approved === true
-        const result = await router.execute(mission, { approved })
+        const result = await runWithNemoRelay('neo-ai-gateway.execute', () => router.execute(mission, { approved }))
         if (mission.threadId && result.status === 'completed') {
           await conversationStore.appendTurn({
             subjectId,
