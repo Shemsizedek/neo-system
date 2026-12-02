@@ -199,3 +199,5 @@ export function providersFromEnv(env = process.env) {
     createCloudflareWorkersAIAdapter({ accountId: env.CLOUDFLARE_ACCOUNT_ID, apiToken: env.CLOUDFLARE_API_TOKEN, model: env.CLOUDFLARE_WORKERS_AI_MODEL || undefined, timeoutMs }),
   ]
 }
+
+export { createDeepSeekAdapter }
