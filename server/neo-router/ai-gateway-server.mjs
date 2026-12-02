@@ -52,7 +52,7 @@ function normalizeMission(body, subjectId) {
     missionId: typeof body.missionId === 'string' && body.missionId.trim() ? body.missionId.trim() : `NEO-AI-${randomUUID()}`,
     objective,
     capability,
-    system: typeof body.system === 'string' && body.system.trim() ? body.system.trim() : undefined,
+    system: capability === 'deepseek-advisory' ? undefined : typeof body.system === 'string' && body.system.trim() ? body.system.trim() : undefined,
     perspectiveContext: capability === 'deepseek-advisory' ? undefined : typeof body.perspectiveContext === 'string' && body.perspectiveContext.trim() ? body.perspectiveContext.trim() : undefined,
     previousResponseId: capability === 'deepseek-advisory' ? undefined : typeof body.previousResponseId === 'string' && body.previousResponseId.trim() ? body.previousResponseId.trim() : undefined,
     maxTokens: Number.isFinite(body.maxTokens) ? Math.min(Math.max(Math.trunc(body.maxTokens), 1), 8192) : undefined,
