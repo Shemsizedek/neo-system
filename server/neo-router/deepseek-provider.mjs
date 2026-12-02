@@ -14,6 +14,7 @@ function extractText(body) {
 
 export function createDeepSeekAdapter({
   apiKey,
+  allowedSubjectId,
   model = 'deepseek-flash',
   fetchImpl = fetch,
   timeoutMs = 30_000,
@@ -24,7 +25,8 @@ export function createDeepSeekAdapter({
 
   return {
     id: 'deepseek',
-    configured: Boolean(typeof apiKey === 'string' && apiKey.trim()),
+    allowedSubjectId: typeof allowedSubjectId === 'string' ? allowedSubjectId.trim() : '',
+    configured: Boolean(typeof apiKey === 'string' && apiKey.trim() && typeof allowedSubjectId === 'string' && allowedSubjectId.trim()),
     async invoke({ system = '', prompt, maxTokens = 2048 } = {}) {
       if (typeof apiKey !== 'string' || !apiKey.trim()) {
         throw new Error('DEEPSEEK_API_KEY is not configured')
