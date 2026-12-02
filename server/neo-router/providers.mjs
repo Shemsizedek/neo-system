@@ -180,8 +180,8 @@ export function providersFromEnv(env = process.env) {
       })
 
   return [
-    ...(env.NEO_DEEPSEEK_ENABLED === 'true' && env.DEEPSEEK_API_KEY
-      ? [createDeepSeekAdapter({ apiKey: env.DEEPSEEK_API_KEY, model: env.DEEPSEEK_MODEL || undefined, timeoutMs })]
+    ...(env.NEO_DEEPSEEK_ENABLED === 'true' && env.DEEPSEEK_API_KEY && env.NEO_DEEPSEEK_ALLOWED_SUBJECT_ID
+      ? [createDeepSeekAdapter({ apiKey: env.DEEPSEEK_API_KEY, allowedSubjectId: env.NEO_DEEPSEEK_ALLOWED_SUBJECT_ID, model: env.DEEPSEEK_MODEL || undefined, timeoutMs })]
       : []),
     ...(env.OLLAMA_BASE_URL && env.OLLAMA_MODEL ? [createOllamaAdapter({ baseUrl: env.OLLAMA_BASE_URL, model: env.OLLAMA_MODEL, timeoutMs })] : []),
     createAnthropicAdapter({ apiKey: env.ANTHROPIC_API_KEY, model: env.ANTHROPIC_MODEL || undefined, timeoutMs }),
