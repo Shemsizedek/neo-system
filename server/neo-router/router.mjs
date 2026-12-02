@@ -106,6 +106,10 @@ export function createNeoRouter({
   async function execute(mission, { approved = false } = {}) {
     const routePlan = plan(mission)
     if (routePlan.candidates.includes('deepseek')) {
+      const deepseekProvider = providerMap.get('deepseek')
+      if (!deepseekProvider?.allowedSubjectId || mission.metadata?.subjectId !== deepseekProvider.allowedSubjectId) {
+        return { status: 'blocked', reason: 'DeepSeek is restricted to its explicitly allowlisted NEO subject', ...routePlan }
+      }
       if (!['public', 'synthetic'].includes(mission.dataClassification)) {
         return { status: 'blocked', reason: 'DeepSeek advisory accepts only public or synthetic data', ...routePlan }
       }
