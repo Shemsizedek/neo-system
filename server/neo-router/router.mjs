@@ -105,7 +105,7 @@ export function createNeoRouter({
 
   async function execute(mission, { approved = false } = {}) {
     const routePlan = plan(mission)
-    if (mission.capability === 'deepseek-advisory') {
+    if (routePlan.candidates.includes('deepseek')) {
       if (!['public', 'synthetic'].includes(mission.dataClassification)) {
         return { status: 'blocked', reason: 'DeepSeek advisory accepts only public or synthetic data', ...routePlan }
       }
