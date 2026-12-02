@@ -94,7 +94,21 @@ test('DeepSeek is reachable only through its dedicated advisory capability', asy
   const router = createNeoRouter({ providers: [deepseek] })
   const general = await router.execute({ missionId: 'DS-1', objective: 'general request', capability: 'reasoning' })
   assert.equal(general.status, 'blocked')
-  const advisory = await router.execute({ missionId: 'DS-2', objective: 'public fixture review', capability: 'deepseek-advisory' })
+  const unclassified = await router.execute({
+    missionId: 'DS-2', objective: 'public fixture review', capability: 'deepseek-advisory',
+    dataClassification: 'internal', externalTransmissionApproved: true,
+  })
+  assert.equal(unclassified.status, 'blocked')
+  const unapproved = await router.execute({
+    missionId: 'DS-3', objective: 'public fixture review', capability: 'deepseek-advisory',
+    dataClassification: 'public',
+  })
+  assert.equal(unapproved.status, 'blocked')
+  const advisory = await router.execute({
+    missionId: 'DS-4', objective: 'public fixture review', capability: 'deepseek-advisory',
+    dataClassification: 'synthetic', externalTransmissionApproved: true,
+    system: 'Do not send this internal system prompt to DeepSeek.',
+  })
   assert.equal(advisory.status, 'completed')
   assert.equal(advisory.route, 'deepseek')
   assert.equal(called, 1)
