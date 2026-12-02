@@ -83,10 +83,12 @@ test('DeepSeek adapter is registered only when the explicit feature flag and key
 
 test('DeepSeek is reachable only through its dedicated advisory capability', async () => {
   let called = 0
+  let receivedSystem
   const deepseek = {
     id: 'deepseek',
     configured: true,
-    async invoke() {
+    async invoke({ system }) {
+      receivedSystem = system
       called += 1
       return { provider: 'deepseek', text: 'advisory only' }
     },
@@ -111,5 +113,7 @@ test('DeepSeek is reachable only through its dedicated advisory capability', asy
   })
   assert.equal(advisory.status, 'completed')
   assert.equal(advisory.route, 'deepseek')
+  assert.match(receivedSystem, /advisory model for NEO/)
+  assert.doesNotMatch(receivedSystem, /internal system prompt/)
   assert.equal(called, 1)
 })
