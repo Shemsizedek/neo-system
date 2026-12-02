@@ -3,6 +3,7 @@ import { buildNeoPerspectiveInstructions } from './neo-perspective.mjs'
 
 const DEFAULT_ROUTES = Object.freeze({
   'local-inference': ['ollama'],
+  'deepseek-advisory': ['deepseek'],
   orchestration: ['anthropic', 'openai', 'gemini', 'cloudflare'],
   planning: ['anthropic', 'openai', 'gemini', 'cloudflare'],
   review: ['anthropic', 'openai', 'gemini', 'cloudflare'],
