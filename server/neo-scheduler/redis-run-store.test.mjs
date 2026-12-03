@@ -33,7 +33,7 @@ test('Redis run store claims atomically and prevents duplicate run keys', async 
   assert.equal(await store.claim('lane-a:2026-12-02T16:00:00.000Z', { laneId: 'lane-a' }), false);
   const receipt = await store.get('lane-a:2026-12-02T16:00:00.000Z');
   assert.equal(receipt.status, 'running');
-  assert.equal(await store.finish('lane-a:2026-12-02T16:00:00.000Z', 'completed'), receipt === null ? null : undefined);
+  assert.equal((await store.finish('lane-a:2026-12-02T16:00:00.000Z', 'completed')).status, 'completed');
   assert.equal((await store.get('lane-a:2026-12-02T16:00:00.000Z')).status, 'completed');
   assert.equal(mock.calls.filter((call) => call.command.toLowerCase() === 'set').length, 3);
 });
