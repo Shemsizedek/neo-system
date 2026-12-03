@@ -13,8 +13,8 @@ test('staging harness contains exactly five canonical parents and one synthetic 
 });
 
 test('no-op handlers cannot be constructed outside isolated staging mode', () => {
-  assert.throws(() => createStagingNoopHandlers(), /isolated staging mode/);
-  assert.throws(() => createStagingNoopHandlers({ stagingMode: true, externalSideEffects: true }), /isolated staging mode/);
+  assert.throws(() => createStagingNoopHandlers(), /isolated_staging_mode/);
+  assert.throws(() => createStagingNoopHandlers({ stagingMode: true, externalSideEffects: true }), /isolated_staging_mode/);
 });
 
 test('synthetic dry-run dispatch requires auth, durable audit contract, and Relay receipt', async () => {
