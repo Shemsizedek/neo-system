@@ -110,3 +110,21 @@ test('dispatcher rejects missing authorization preflight and records failure', a
   assert.equal(results[0].status, 'failed');
   assert.equal(store.list()[0].status, 'failed');
 });
+
+test('enforces timeout even when a handler ignores AbortSignal', async () => {
+  const registry = baseRegistry();
+  registry.lanes[0].resourceLimits.timeoutSeconds = 1;
+  const store = createMemoryRunStore();
+  const results = await dispatchDueLanes({
+    registry,
+    now: new Date('2026-12-02T16:05:00Z'),
+    handlers: { noop: async () => new Promise(() => {}) },
+    runStore: store,
+    authorize: async () => ({ allowed: true }),
+    audit: async () => {},
+    env: { NEO_TEST_LANE_ENABLED: 'true' },
+  });
+  assert.equal(results[0].status, 'failed');
+  assert.equal(results[0].error, 'lane execution timed out');
+  assert.equal(store.list()[0].errorCode, 'timeout');
+});
