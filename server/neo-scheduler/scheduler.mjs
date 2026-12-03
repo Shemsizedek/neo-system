@@ -178,11 +178,12 @@ export async function dispatchDueLanes({
   const due = dueLanes(registry, now);
   if (!handlers || !runStore || typeof runStore.claim !== 'function'
     || typeof runStore.finish !== 'function' || typeof authorize !== 'function'
-    || typeof audit !== 'function' || typeof authorizationContext !== 'function'
+    || !(typeof audit === 'function' || typeof audit?.append === 'function') || typeof authorizationContext !== 'function'
     || (requireRelayReceipt && typeof relayGate !== 'function')) {
     fail('handlers, durable runStore, authorization preflight, and audit callback are required');
   }
   if (requireDurableAudit && audit.durable !== true) fail('durable audit sink is required for production dispatch');
+  const writeAudit = typeof audit === 'function' ? audit : event => audit.append(event);
   const minute = new Date(now);
   minute.setUTCSeconds(0, 0);
   const results = [];
@@ -211,7 +212,7 @@ export async function dispatchDueLanes({
         ? await relayGate({ ...context, lane: structuredClone(lane), parent: structuredClone(parent), authorization: permission })
         : null;
       if (requireRelayReceipt && relay?.accepted !== true) throw new Error('verified Relay intake receipt required');
-      await audit({ event: 'lane.started', laneId: lane.id, parentId: parent.id, runKey, outcome: 'authorized', relayReceiptId: relay?.receiptId });
+      await writeAudit({ event: 'lane.started', laneId: lane.id, parentId: parent.id, runKey, outcome: 'authorized', relayReceiptId: relay?.receiptId });
       const controller = new AbortController();
       let timeout;
       let output;
@@ -237,11 +238,11 @@ export async function dispatchDueLanes({
         clearTimeout(timeout);
       }
       await runStore.finish(runKey, 'completed', { completedAt: new Date().toISOString() });
-      await audit({ event: 'lane.completed', laneId: lane.id, parentId: parent.id, runKey, outcome: 'completed' });
+      await writeAudit({ event: 'lane.completed', laneId: lane.id, parentId: parent.id, runKey, outcome: 'completed' });
       results.push({ laneId: lane.id, status: 'completed', runKey, output });
     } catch (error) {
       await runStore.finish(runKey, 'failed', { errorCode: error?.name === 'AbortError' ? 'timeout' : 'execution_failed' });
-      await audit({ event: 'lane.failed', laneId: lane.id, parentId: parent.id, runKey, outcome: 'failed' });
+      await writeAudit({ event: 'lane.failed', laneId: lane.id, parentId: parent.id, runKey, outcome: 'failed' });
       results.push({ laneId: lane.id, status: 'failed', runKey, error: error?.message || 'execution failed' });
     }
   }
