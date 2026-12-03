@@ -170,13 +170,16 @@ export async function dispatchDueLanes({
   authorize,
   audit,
   authorizationContext = async () => ({}),
+  relayGate,
+  requireRelayReceipt = false,
   requireDurableAudit = false,
   env = process.env,
 }) {
   const due = dueLanes(registry, now);
   if (!handlers || !runStore || typeof runStore.claim !== 'function'
     || typeof runStore.finish !== 'function' || typeof authorize !== 'function'
-    || typeof audit !== 'function' || typeof authorizationContext !== 'function') {
+    || typeof audit !== 'function' || typeof authorizationContext !== 'function'
+    || (requireRelayReceipt && typeof relayGate !== 'function')) {
     fail('handlers, durable runStore, authorization preflight, and audit callback are required');
   }
   if (requireDurableAudit && audit.durable !== true) fail('durable audit sink is required for production dispatch');
@@ -204,7 +207,11 @@ export async function dispatchDueLanes({
       const context = await authorizationContext({ lane: structuredClone(lane), parent: structuredClone(parent), now: minute });
       const permission = await authorize({ ...context, lane: structuredClone(lane), parent: structuredClone(parent), now: minute });
       if (!permission?.allowed) throw new Error('authorization preflight denied');
-      await audit({ event: 'lane.started', laneId: lane.id, parentId: parent.id, runKey, outcome: 'authorized' });
+      const relay = typeof relayGate === 'function'
+        ? await relayGate({ ...context, lane: structuredClone(lane), parent: structuredClone(parent), authorization: permission })
+        : null;
+      if (requireRelayReceipt && relay?.accepted !== true) throw new Error('verified Relay intake receipt required');
+      await audit({ event: 'lane.started', laneId: lane.id, parentId: parent.id, runKey, outcome: 'authorized', relayReceiptId: relay?.receiptId });
       const controller = new AbortController();
       let timeout;
       let output;
