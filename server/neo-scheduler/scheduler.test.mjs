@@ -128,3 +128,58 @@ test('enforces timeout even when a handler ignores AbortSignal', async () => {
   assert.equal(results[0].error, 'lane execution timed out');
   assert.equal(store.list()[0].errorCode, 'timeout');
 });
+
+test('production dispatch requires a durable audit sink before any handler can run', async () => {
+  const registry = baseRegistry();
+  const store = createMemoryRunStore();
+  let calls = 0;
+  const options = {
+    registry,
+    now: new Date('2026-12-02T16:05:00Z'),
+    handlers: { noop: async () => { calls += 1; return { ok: true }; } },
+    runStore: store,
+    authorize: async () => ({ allowed: true }),
+    audit: async () => {},
+    requireDurableAudit: true,
+    env: { NEO_TEST_LANE_ENABLED: 'true' },
+  };
+  await assert.rejects(() => dispatchDueLanes(options), /durable audit sink is required/);
+  assert.equal(calls, 0);
+});
+
+test('dispatcher records an authorized start before invoking a handler', async () => {
+  const registry = baseRegistry();
+  const store = createMemoryRunStore();
+  const events = [];
+  let calls = 0;
+  const audit = async event => { events.push(event.event); };
+  const results = await dispatchDueLanes({
+    registry,
+    now: new Date('2026-12-02T16:05:00Z'),
+    handlers: { noop: async () => { calls += 1; return { ok: true }; } },
+    runStore: store,
+    authorize: async () => ({ allowed: true }),
+    audit,
+    env: { NEO_TEST_LANE_ENABLED: 'true' },
+  });
+  assert.equal(results[0].status, 'completed');
+  assert.equal(calls, 1);
+  assert.deepEqual(events, ['lane.started', 'lane.completed']);
+});
+
+test('audit outage blocks handler execution before side effects', async () => {
+  const registry = baseRegistry();
+  const store = createMemoryRunStore();
+  let calls = 0;
+  const results = await dispatchDueLanes({
+    registry,
+    now: new Date('2026-12-02T16:05:00Z'),
+    handlers: { noop: async () => { calls += 1; } },
+    runStore: store,
+    authorize: async () => ({ allowed: true }),
+    audit: async event => { if (event.event === 'lane.started') throw new Error('audit unavailable'); },
+    env: { NEO_TEST_LANE_ENABLED: 'true' },
+  });
+  assert.equal(results[0].status, 'failed');
+  assert.equal(calls, 0);
+});

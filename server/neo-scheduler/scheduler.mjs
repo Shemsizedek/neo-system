@@ -169,14 +169,17 @@ export async function dispatchDueLanes({
   runStore,
   authorize,
   audit,
+  authorizationContext = async () => ({}),
+  requireDurableAudit = false,
   env = process.env,
 }) {
   const due = dueLanes(registry, now);
   if (!handlers || !runStore || typeof runStore.claim !== 'function'
     || typeof runStore.finish !== 'function' || typeof authorize !== 'function'
-    || typeof audit !== 'function') {
+    || typeof audit !== 'function' || typeof authorizationContext !== 'function') {
     fail('handlers, durable runStore, authorization preflight, and audit callback are required');
   }
+  if (requireDurableAudit && audit.durable !== true) fail('durable audit sink is required for production dispatch');
   const minute = new Date(now);
   minute.setUTCSeconds(0, 0);
   const results = [];
@@ -198,8 +201,10 @@ export async function dispatchDueLanes({
       continue;
     }
     try {
-      const permission = await authorize({ lane: structuredClone(lane), parent: structuredClone(parent), now: minute });
+      const context = await authorizationContext({ lane: structuredClone(lane), parent: structuredClone(parent), now: minute });
+      const permission = await authorize({ ...context, lane: structuredClone(lane), parent: structuredClone(parent), now: minute });
       if (!permission?.allowed) throw new Error('authorization preflight denied');
+      await audit({ event: 'lane.started', laneId: lane.id, parentId: parent.id, runKey, outcome: 'authorized' });
       const controller = new AbortController();
       let timeout;
       let output;
