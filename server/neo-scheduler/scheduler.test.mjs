@@ -166,3 +166,19 @@ test('dispatcher records an authorized start before invoking a handler', async (
   assert.equal(calls, 1);
   assert.deepEqual(events, ['lane.started', 'lane.completed']);
 });
+
+test('audit outage blocks handler execution before side effects', async () => {
+  const registry = baseRegistry();
+  const store = createMemoryRunStore();
+  let calls = 0;
+  await assert.rejects(() => dispatchDueLanes({
+    registry,
+    now: new Date('2026-12-02T16:05:00Z'),
+    handlers: { noop: async () => { calls += 1; } },
+    runStore: store,
+    authorize: async () => ({ allowed: true }),
+    audit: async event => { if (event.event === 'lane.started') throw new Error('audit unavailable'); },
+    env: { NEO_TEST_LANE_ENABLED: 'true' },
+  }), /audit unavailable/);
+  assert.equal(calls, 0);
+});
