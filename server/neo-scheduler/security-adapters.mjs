@@ -103,6 +103,7 @@ export function createSchedulerAuthorizer({
       destination, approvalClass: lane.approvalClass, now: new Date(currentMs),
     });
     if (!approved?.valid || approved.subject !== subject || approved.missionId !== mission.id
+      || approved.parentId !== parent.id || approved.laneId !== lane.id
       || approved.destination !== destination || approved.approvalClass !== lane.approvalClass
       || !Number.isFinite(Date.parse(approved.expiresAt)) || Date.parse(approved.expiresAt) <= currentMs) {
       return { allowed: false, reasonCode: 'mission_approval_missing_or_stale' };
