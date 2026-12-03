@@ -135,7 +135,6 @@ export function validateSchedulerRegistry(registry) {
 
 export function dueLanes(registry, now = new Date()) {
   validateSchedulerRegistry(registry);
-  if (requireDurableAudit && audit.durable !== true) fail('durable audit sink is required for production dispatch');
   const minute = new Date(now);
   if (!Number.isFinite(minute.getTime())) fail('invalid dispatcher time');
   minute.setUTCSeconds(0, 0);
@@ -180,6 +179,7 @@ export async function dispatchDueLanes({
     || typeof audit !== 'function' || typeof authorizationContext !== 'function') {
     fail('handlers, durable runStore, authorization preflight, and audit callback are required');
   }
+  if (requireDurableAudit && audit.durable !== true) fail('durable audit sink is required for production dispatch');
   const minute = new Date(now);
   minute.setUTCSeconds(0, 0);
   const results = [];
