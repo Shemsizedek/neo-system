@@ -2,28 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRedisRunStore } from './redis-run-store.mjs';
 
-function mockRedis() {
-  const values = new Map();
-  const calls = [];
-  const fetchImpl = async (url, options) => {
-    const parts = new URL(url).pathname.split('/').filter(Boolean).map(decodeURIComponent);
-    const [command, key, ...args] = parts;
-    calls.push({ command, key, args, options });
-    let result = null;
-    if (command.toLowerCase() === 'set') {
-      const exists = values.has(key);
-      const nx = args.some((value) => value.toUpperCase() === 'NX');
-      if (!nx || !exists) {
-        values.set(key, args[0]);
-        result = 'OK';
-      }
-    } else if (command.toLowerCase() === 'get') {
-      result = values.get(key) ?? null;
-    }
-    return { ok: true, async json() { return { result }; } };
-  };
-  return { fetchImpl, calls, values };
-}
+function mockRedis() { return sharedRedis(); }
 
 test('Redis run store claims atomically and prevents duplicate run keys', async () => {
   const mock = mockRedis();
@@ -35,7 +14,7 @@ test('Redis run store claims atomically and prevents duplicate run keys', async 
   assert.equal(receipt.status, 'running');
   assert.equal((await store.finish('lane-a:2026-12-02T16:00:00.000Z', 'completed')).status, 'completed');
   assert.equal((await store.get('lane-a:2026-12-02T16:00:00.000Z')).status, 'completed');
-  assert.equal(mock.calls.filter((call) => call.command.toLowerCase() === 'set').length, 3);
+  assert.equal(mock.calls.filter((call) => call.command === 'EVAL').length, 3);
 });
 
 test('Redis run store fails closed without credentials and rejects invalid TTL', () => {
@@ -54,9 +33,12 @@ test('Redis run store refuses finishing unknown or already terminal receipts', a
 
 function sharedRedis() {
   const values = new Map();
+  const calls = [];
   const fetchImpl = async url => {
+    
     const parts = new URL(url).pathname.split('/').filter(Boolean).map(decodeURIComponent);
     const command = parts[0].toUpperCase();
+    calls.push({ command, parts });
     let result = null;
     if (command === 'GET') {
       result = values.get(parts[1]) ?? null;
@@ -94,7 +76,7 @@ function sharedRedis() {
     }
     return { ok: true, json: async () => ({ result }) };
   };
-  return { values, fetchImpl };
+  return { values, fetchImpl, calls };
 }
 
 test('Redis run store recovers expired leases across store instances and preserves terminal idempotency', async () => {
