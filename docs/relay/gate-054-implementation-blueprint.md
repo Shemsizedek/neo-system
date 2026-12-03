@@ -296,3 +296,26 @@ No application code, migrations, database, service, deployment, DNS, credentials
 
 ### Safety boundary
 No source implementation, migration, database provisioning, service configuration, deployment, DNS, secrets, permissions, production setting or live dispatch was changed by Gate 057. The existing feature branch remains a blueprint/review branch and must not be repurposed as the implementation branch.
+
+## Gate 058 — Authorization & Review Intake
+
+**Checkpoint date:** 2026-12-03.  
+**Disposition: HOLD — ENTRY CONDITIONS NOT MET; IMPLEMENTATION NOT AUTHORIZED.**
+
+### Fresh evidence check
+- Re-fetched parent issue #1464 and its complete comment history. The issue remains open. The latest gate-specific entry remains the project-owner-authored Gate 057 checkpoint; no newer independent reviewer disposition was present.
+- Re-fetched this blueprint from `feature/neo-relay-gate054-implementation-blueprint`. Current blob/content SHA at checkpoint entry: `18fa7eee6fd25c602faa5d45e7b29dd96060777f`.
+- The available issue history still contains no independent approve / request-changes / reject disposition from NEO AI Relay, NEO Guard, or NEOsync ORIGIN tied to the exact blueprint artifact.
+- No signed Relay intake receipt, delivery receipt, or recipient ACK was evidenced. GitHub issue comments remain a review record, not authenticated NEO AI Relay transport.
+- The latest user instruction was to proceed to the next gate; it did not explicitly resolve assignment cardinality, authorize implementation scope, or name a staging target.
+
+### Entry conditions still outstanding
+1. **Assignment cardinality:** explicit human confirmation of exclusive assignment for the initial implementation, or an explicit parent-task/child-assignment fan-out design.
+2. **Implementation scope:** explicit authorization for durable message persistence and database-backed nonce/idempotency first, followed by task claims/leases and recovery, subject to the specified test gates.
+3. **Staging target:** exact service/project/environment and authorization to use it. No paid resource, new provider, or resource commitment is implied.
+4. **Independent review:** separate Relay, Guard, and ORIGIN review dispositions, each identifying reviewer identity, timestamp, exact artifact commit/hash, findings, and approve / request-changes / reject outcome. If live authenticated Relay intake is unavailable, record it as unavailable rather than manufacturing a receipt.
+
+### Gate decision
+The Gate 058 evidence check is complete, but the gate cannot advance to implementation. Preserve the existing blueprint branch as review-only. Do not create migrations, alter application code, provision or repurpose databases, configure services, deploy, change DNS/secrets/permissions, or initiate live dispatch.
+
+**Next eligible action:** obtain the explicit human decisions in items 1–3 and independent review evidence in item 4. Then revalidate the exact artifact and open a separately named implementation branch only after authorization.
