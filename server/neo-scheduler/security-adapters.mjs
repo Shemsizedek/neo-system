@@ -121,6 +121,7 @@ export function createSchedulerRelayGate({ intake, verifyReceipt } = {}) {
   }
   return async ({ artifact, parent, lane, mission, destination, correlationId }) => {
     if (!artifact || typeof artifact.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(artifact.sha256)
+      || !(typeof artifact.content === 'string' || typeof artifact.contentRef === 'string')
       || !parent?.id || !lane?.id || !mission?.id || !destination
       || !Array.isArray(lane.destinations) || !lane.destinations.includes(destination)) {
       throw new Error('relay_intake_metadata_invalid');
@@ -134,7 +135,8 @@ export function createSchedulerRelayGate({ intake, verifyReceipt } = {}) {
       destination,
       approvalClass: lane.approvalClass,
     });
-    const receipt = await intake(request, { idempotencyKey: request.correlationId });
+    // Artifact bytes or a Relay-resolvable content reference travel only to the Relay intake adapter, never to audit records.
+    const receipt = await intake(request, { idempotencyKey: request.correlationId, artifact });
     const verified = await verifyReceipt(receipt, request);
     if (!verified?.valid || verified.artifactHash !== request.artifactHash
       || verified.missionId !== request.missionId || verified.destination !== request.destination
