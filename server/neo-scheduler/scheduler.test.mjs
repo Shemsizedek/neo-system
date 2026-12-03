@@ -171,7 +171,7 @@ test('audit outage blocks handler execution before side effects', async () => {
   const registry = baseRegistry();
   const store = createMemoryRunStore();
   let calls = 0;
-  await assert.rejects(() => dispatchDueLanes({
+  const results = await dispatchDueLanes({
     registry,
     now: new Date('2026-12-02T16:05:00Z'),
     handlers: { noop: async () => { calls += 1; } },
@@ -179,6 +179,7 @@ test('audit outage blocks handler execution before side effects', async () => {
     authorize: async () => ({ allowed: true }),
     audit: async event => { if (event.event === 'lane.started') throw new Error('audit unavailable'); },
     env: { NEO_TEST_LANE_ENABLED: 'true' },
-  }), /audit unavailable/);
+  });
+  assert.equal(results[0].status, 'failed');
   assert.equal(calls, 0);
 });
