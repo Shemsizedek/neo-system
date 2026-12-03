@@ -52,3 +52,37 @@ test('synthetic dry-run dispatch requires auth, durable audit contract, and Rela
   assert.equal(auditEvents[0].relayReceiptId, 'synthetic-receipt');
   assert.equal(auditEvents[1].event, 'lane.completed');
 });
+
+test('two concurrent staging dispatchers cannot execute the same no-op run twice', async () => {
+  const registry = createStagingNoopRegistry();
+  const handlers = createStagingNoopHandlers({ stagingMode: true, externalSideEffects: false });
+  const store = createMemoryRunStore();
+  let handlerCalls = 0;
+  const noopHandlers = {
+    'synthetic-noop': async context => {
+      handlerCalls += 1;
+      await new Promise(resolve => setTimeout(resolve, 10));
+      return handlers['synthetic-noop'](context);
+    },
+  };
+  const options = {
+    registry, handlers: noopHandlers, runStore: store,
+    now: new Date('2026-12-03T16:05:00.000Z'),
+    authorizationContext: async () => ({
+      mission: { id: 'concurrent-synthetic-mission' },
+      destination: 'staging-only',
+      artifact: { sha256: 'd'.repeat(64), content: 'synthetic concurrent fixture' },
+      correlationId: 'concurrent-synthetic-correlation',
+    }),
+    authorize: async () => ({ allowed: true, destination: 'staging-only' }),
+    relayGate: async () => ({ accepted: true, receiptId: 'concurrent-synthetic-receipt' }),
+    requireRelayReceipt: true,
+    audit: async () => {},
+    env: { NEO_SCHEDULER_STAGING_NOOP_ENABLED: 'true' },
+  };
+  const [first, second] = await Promise.all([
+    dispatchDueLanes(options), dispatchDueLanes(options),
+  ]);
+  assert.equal(handlerCalls, 1);
+  assert.deepEqual([first[0].status, second[0].status].sort(), ['completed', 'duplicate_skipped']);
+});
