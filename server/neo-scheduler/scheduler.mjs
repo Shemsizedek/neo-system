@@ -201,10 +201,26 @@ export async function dispatchDueLanes({
       const permission = await authorize({ lane: structuredClone(lane), parent: structuredClone(parent), now: minute });
       if (!permission?.allowed) throw new Error('authorization preflight denied');
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(new Error('lane execution timed out')), lane.resourceLimits.timeoutSeconds * 1000);
+      let timeout;
       let output;
       try {
-        output = await handler({ lane: structuredClone(lane), parent: structuredClone(parent), now: minute, signal: controller.signal, authorization: permission });
+        output = await Promise.race([
+          Promise.resolve().then(() => handler({
+            lane: structuredClone(lane),
+            parent: structuredClone(parent),
+            now: minute,
+            signal: controller.signal,
+            authorization: permission,
+          })),
+          new Promise((_, reject) => {
+            timeout = setTimeout(() => {
+              const error = new Error('lane execution timed out');
+              error.name = 'AbortError';
+              controller.abort(error);
+              reject(error);
+            }, lane.resourceLimits.timeoutSeconds * 1000);
+          }),
+        ]);
       } finally {
         clearTimeout(timeout);
       }
