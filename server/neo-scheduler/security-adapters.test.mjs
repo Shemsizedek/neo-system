@@ -18,7 +18,7 @@ function authorizer(overrides = {}) {
     now: () => new Date('2026-12-03T15:00:00.000Z'),
     resolveTrustedIdentity: async () => ({ subject: claims.sub, claims }),
     loadGrant: async () => ({ id: 'grant-1', subject: claims.sub, audience: 'neo-scheduler', scope: 'scheduler:dispatch', status: 'active', expiresAt: '2027-01-01T00:00:00.000Z', parentIds: ['neo-social-media-agent'], laneIds: ['social-posts'] }),
-    verifyApproval: async ({ subject, missionId, destination, approvalClass }) => ({ valid: true, id: 'approval-1', subject, missionId, destination, approvalClass, expiresAt: '2026-12-04T00:00:00.000Z' }),
+    verifyApproval: async ({ subject, missionId, parentId, laneId, destination, approvalClass }) => ({ valid: true, id: 'approval-1', subject, missionId, parentId, laneId, destination, approvalClass, expiresAt: '2026-12-04T00:00:00.000Z' }),
     ...overrides,
   });
 }
@@ -101,4 +101,16 @@ test('Redis audit sink appends allowlisted metadata atomically and supports look
 test('Redis audit sink refuses missing credentials and invalid retention', () => {
   assert.throws(() => createRedisAuditSink({ url: '', token: '' }), /credentials/);
   assert.throws(() => createRedisAuditSink({ url: 'https://redis.example', token: 'x', ttlSeconds: 10 }), /TTL/);
+});
+
+test('scheduler authorization rejects approval bound to a different parent or lane', async () => {
+  const result = await authorizer({
+    verifyApproval: async ({ subject, missionId, destination, approvalClass }) => ({
+      valid: true, id: 'approval-wrong-lane', subject, missionId,
+      parentId: 'neo-market-agent', laneId: 'market-data',
+      destination, approvalClass, expiresAt: '2026-12-04T00:00:00Z',
+    }),
+  })(base);
+  assert.equal(result.allowed, false);
+  assert.equal(result.reasonCode, 'mission_approval_missing_or_stale');
 });
