@@ -61,7 +61,7 @@ test('Relay gate submits only artifact metadata and requires a matching verifiab
   let submitted;
   const gate = createSchedulerRelayGate({
     intake: async (request, options) => { submitted = { request, options }; return { receipt: 'opaque' }; },
-    verifyReceipt: async (_receipt, request) => ({ valid: true, receiptId: 'relay-1', artifactHash: request.artifactHash, missionId: request.missionId, destination: request.destination }),
+    verifyReceipt: async (_receipt, request) => ({ valid: true, receiptId: 'relay-1', artifactHash: request.artifactHash, missionId: request.missionId, destination: request.destination, parentId: request.parentId, laneId: request.laneId, approvalClass: request.approvalClass, correlationId: request.correlationId }),
   });
   const result = await gate({ ...base, artifact: { sha256: 'a'.repeat(64) }, correlationId: 'corr-1' });
   assert.equal(result.accepted, true);
