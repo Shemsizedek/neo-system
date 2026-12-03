@@ -233,3 +233,45 @@ Important operational status: current NVSN runtime is a prototype and has no ver
 9. Obtain explicit approval before any production integration or live dispatch.
 
 **Gate 054 disposition:** blueprint prepared; feature branch established; Relay review packet staged. Relay transport receipt, implementation, staging acceptance, and production readiness remain unverified/not complete.
+
+## Gate 056 — Review Resolution and Dispatch Semantics
+
+**Review status checked:** 2026-12-03. The existing Gate 054 review request was rechecked against all comments on parent issue #1464. No independent review disposition from NEO AI Relay, NEO Guard, or NEOsync ORIGIN was present in the retrieved issue history. A GitHub comment by the project owner is not an independent agent review, and no signed Relay intake/ACK receipt is available. Review remains pending.
+
+### Decision A — assignment cardinality (proposal; not approved)
+
+**Recommended initial implementation: exclusive assignment.** One task represents one unit of work. Its recipient list is an eligibility set, not a fan-out instruction. Exactly one eligible worker may hold the active task lease at a time. The first valid atomic claim wins; competing claims receive a conflict/lease-held response. The task is not independently completed once per recipient.
+
+If independent per-recipient execution is later required, implement it as a parent task plus one durable child assignment per recipient. Each child must have its own message delivery, claim, lease, attempt history, result, verification and closure. Do not emulate fan-out with one task row and one shared lease.
+
+This is a proposed default for the first implementation. It is not a user-approved change to assignment semantics. Obtain explicit human confirmation before coding the task API or migrations.
+
+### Decision B — mailbox delivery retry semantics (design resolution)
+
+Inbox retrieval must use a bounded visibility lease, not a one-way DELIVERED transition:
+
+1. In a transaction, select an eligible unacknowledged message and create or renew a delivery-attempt record with a unique attempt ID, recipient binding, visibility deadline, and attempt count.
+2. Return the envelope and attempt metadata. The message remains unacknowledged; retrieval alone is not proof of receipt or task claim.
+3. The recipient submits a signed ACK bound to the message ID and delivery attempt. Persist the ACK idempotently and append a receipt.
+4. If the visibility lease expires without ACK, make the message eligible for redelivery under bounded retry/backoff. Preserve prior attempts and receipts.
+5. Duplicate retrievals/ACKs must not create duplicate task effects. A stale attempt ACK must not overwrite a newer attempt or alter task claim state.
+6. Exhausted attempts, expired message TTL, revoked recipient, or integrity failure route to an explicit dead-letter/quarantine disposition; never silently discard.
+7. If durable storage is unavailable, fail closed. No in-memory fallback may acknowledge or advance delivery state.
+
+Message ACK remains separate from task claim, execution, result submission, verification and closure.
+
+### Portability and availability guardrails reaffirmed
+
+Use portable PostgreSQL migrations and repository interfaces. Keep the database as the single durable authority for task state, leases, nonces, idempotency and receipts. Stateless relay compute may be replaced or run on different providers. Encrypted backups and a tested restore path are required before claiming recoverability. No second writable primary; promotion requires verified restore/replication and explicit authorization. An optional broker may accelerate delivery but is never the system of record.
+
+### Gate 056 disposition and exit criteria
+
+**Disposition: DESIGN CLARIFICATIONS RECORDED; REVIEW AND IMPLEMENTATION AUTHORIZATION STILL PENDING.**
+
+Before implementation:
+- NEO AI Relay, NEO Guard and NEOsync ORIGIN must each return an independent approve / request-changes / reject disposition tied to the exact reviewed artifact commit and content hash.
+- The human owner must explicitly approve exclusive assignment as the initial task semantic, or specify the alternative.
+- The human owner must authorize the implementation scope and a named staging target.
+- A separate implementation branch and executable test plan must be established before code changes.
+
+No application code, migrations, database, service, deployment, DNS, credentials, permissions, production settings or live dispatch were changed by Gate 056. The Gate 054 blueprint remains a design artifact, not an implementation or operational Relay receipt.
