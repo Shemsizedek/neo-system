@@ -275,3 +275,24 @@ Before implementation:
 - A separate implementation branch and executable test plan must be established before code changes.
 
 No application code, migrations, database, service, deployment, DNS, credentials, permissions, production settings or live dispatch were changed by Gate 056. The Gate 054 blueprint remains a design artifact, not an implementation or operational Relay receipt.
+## Gate 057 — Authorization Checkpoint
+
+**Checkpoint date:** 2026-12-03.
+
+### Evidence check
+- Re-fetched the current Gate 054/056 blueprint from the existing feature branch and verified content SHA `96f7c237cbb423613c195bfd44d28470d0eddf2e` before this checkpoint.
+- Re-fetched all comments on parent issue #1464. The retrieved history contains the project-owner review requests and gate records, but no independent review disposition from NEO AI Relay, NEO Guard or NEOsync ORIGIN.
+- No signed Relay delivery receipt or recipient ACK is evidenced in the retrieved record.
+- No explicit human authorization for implementation scope, assignment cardinality or a named staging target is present in the current instruction.
+
+### Authorization decision
+**Disposition: HOLD — IMPLEMENTATION NOT AUTHORIZED.** A request to proceed to the next gate is not, by itself, approval to change assignment semantics, create or modify infrastructure, provision a database, deploy services, or begin implementation.
+
+### Authorization required to open Gate 058
+1. Confirm the proposed **exclusive assignment** model for the initial implementation, or explicitly specify parent/child fan-out semantics.
+2. Approve the implementation scope: durable message persistence and database-backed nonce/idempotency first, followed by task claims/leases and the recovery worker, subject to the blueprint's test gates.
+3. Identify the exact staging target and authorize its use. No paid resource or provider change is implied.
+4. Obtain independent Relay, Guard and ORIGIN review dispositions tied to the exact blueprint commit and content hash. If those agents cannot reach a live authenticated Relay endpoint, record the review as unavailable; do not fabricate ACKs or treat this GitHub record as Relay transport.
+
+### Safety boundary
+No source implementation, migration, database provisioning, service configuration, deployment, DNS, secrets, permissions, production setting or live dispatch was changed by Gate 057. The existing feature branch remains a blueprint/review branch and must not be repurposed as the implementation branch.
