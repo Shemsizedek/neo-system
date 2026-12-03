@@ -67,7 +67,7 @@ test('Relay gate submits only artifact metadata and requires a matching verifiab
   assert.equal(result.accepted, true);
   assert.equal(result.receiptId, 'relay-1');
   assert.equal(submitted.request.artifactHash, 'a'.repeat(64));
-  assert.equal(submitted.artifact.content, 'approved draft artifact');
+  assert.equal(submitted.options.artifact.content, 'approved draft artifact');
   assert.equal(submitted.options.idempotencyKey, 'corr-1');
   assert.equal('content' in submitted.request, false);
 });
