@@ -59,7 +59,7 @@ export function createRedisRunStore({
       const script = "local current=redis.call('GET',KEYS[1]); if not current then return 0 end; local ok,receipt=pcall(cjson.decode,current); if not ok then return -1 end; if receipt.status~='running' then return 0 end; local okDetails,details=pcall(cjson.decode,ARGV[1]); if not okDetails then return -1 end; for k,v in pairs(details) do receipt[k]=v end; receipt.status=ARGV[2]; receipt.finishedAt=ARGV[3]; redis.call('SET',KEYS[1],cjson.encode(receipt),'EX',ARGV[4]); return 1";
       const result = await command(['EVAL', script, 1, keyFor(key), JSON.stringify(structuredClone(details)), status, new Date(nowMs).toISOString(), ttlSeconds]);
       if (result === -1) throw new Error('scheduler receipt is corrupt');
-      if (result !== 1 && result !== '1') throw new Error('cannot finish an unclaimed or terminal scheduler run');
+      if (result !== 1 && result !== '1') throw new Error('cannot finish an unclaimed scheduler run or an already terminal scheduler run');
       return this.get(key);
     },
     async get(key) {
