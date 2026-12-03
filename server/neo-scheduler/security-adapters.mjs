@@ -138,6 +138,8 @@ export function createSchedulerRelayGate({ intake, verifyReceipt } = {}) {
     const verified = await verifyReceipt(receipt, request);
     if (!verified?.valid || verified.artifactHash !== request.artifactHash
       || verified.missionId !== request.missionId || verified.destination !== request.destination
+      || verified.parentId !== request.parentId || verified.laneId !== request.laneId
+      || verified.approvalClass !== request.approvalClass || verified.correlationId !== request.correlationId
       || typeof verified.receiptId !== 'string' || !verified.receiptId) {
       throw new Error('relay_receipt_missing_or_invalid');
     }
