@@ -51,3 +51,75 @@ test('Redis run store refuses finishing unknown or already terminal receipts', a
   await store.finish('run-1', 'failed', { errorCode: 'test' });
   await assert.rejects(() => store.finish('run-1', 'completed'), /already terminal/);
 });
+
+function sharedRedis() {
+  const values = new Map();
+  const fetchImpl = async url => {
+    const parts = new URL(url).pathname.split('/').filter(Boolean).map(decodeURIComponent);
+    const command = parts[0].toUpperCase();
+    let result = null;
+    if (command === 'GET') {
+      result = values.get(parts[1]) ?? null;
+    } else if (command === 'EVAL') {
+      const script = parts[1];
+      const key = parts[3];
+      if (script.includes('leaseExpiresAtMs')) {
+        const [serialized, ttl, nowMs] = parts.slice(4);
+        const current = values.get(key);
+        if (current) {
+          let receipt;
+          try { receipt = JSON.parse(current); } catch { result = -1; return { ok: true, json: async () => ({ result }) }; }
+          if (receipt.status !== 'running' || Number(receipt.leaseExpiresAtMs || 0) > Number(nowMs)) {
+            result = 0;
+            return { ok: true, json: async () => ({ result }) };
+          }
+        }
+        values.set(key, serialized);
+        result = 1;
+      } else {
+        const [detailsJson, status, finishedAt, ttl] = parts.slice(4);
+        const current = values.get(key);
+        if (!current) result = 0;
+        else {
+          let receipt;
+          try { receipt = JSON.parse(current); } catch { result = -1; return { ok: true, json: async () => ({ result }) }; }
+          if (receipt.status !== 'running') result = 0;
+          else {
+            Object.assign(receipt, JSON.parse(detailsJson), { status, finishedAt });
+            values.set(key, JSON.stringify(receipt));
+            result = 1;
+          }
+        }
+      }
+    }
+    return { ok: true, json: async () => ({ result }) };
+  };
+  return { values, fetchImpl };
+}
+
+test('Redis run store recovers expired leases across store instances and preserves terminal idempotency', async () => {
+  const backend = sharedRedis();
+  let clock = Date.parse('2026-12-03T16:00:00.000Z');
+  const makeStore = () => createRedisRunStore({
+    url: 'https://redis.example', token: 'test-token',
+    fetchImpl: backend.fetchImpl, leaseSeconds: 30, now: () => new Date(clock),
+  });
+  const firstProcess = makeStore();
+  const restartedProcess = makeStore();
+  assert.equal(await firstProcess.claim('restart-run', { laneId: 'lane-a' }), true);
+  assert.equal(await restartedProcess.claim('restart-run', { laneId: 'lane-a' }), false);
+  clock += 31000;
+  assert.equal(await restartedProcess.claim('restart-run', { laneId: 'lane-a', recovery: true }), true);
+  assert.equal((await restartedProcess.get('restart-run')).recovery, true);
+  await restartedProcess.finish('restart-run', 'completed', { outputCode: 'noop' });
+  assert.equal(await firstProcess.claim('restart-run', { laneId: 'lane-a' }), false);
+  assert.equal((await firstProcess.get('restart-run')).status, 'completed');
+});
+
+test('Redis run store fails closed on corrupt receipts and invalid lease settings', async () => {
+  const backend = sharedRedis();
+  const store = createRedisRunStore({ url: 'https://redis.example', token: 'test-token', fetchImpl: backend.fetchImpl });
+  backend.values.set('neo:parent-agent-scheduler:runs:corrupt-run', '{bad-json');
+  await assert.rejects(() => store.claim('corrupt-run', { laneId: 'lane-a' }), /corrupt/);
+  assert.throws(() => createRedisRunStore({ url: 'https://redis.example', token: 'x', leaseSeconds: 10 }), /lease/);
+});
