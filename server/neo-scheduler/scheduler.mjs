@@ -173,6 +173,7 @@ export async function dispatchDueLanes({
   relayGate,
   requireRelayReceipt = false,
   requireDurableAudit = false,
+  requireDurableRunStore = false,
   env = process.env,
 }) {
   const due = dueLanes(registry, now);
@@ -183,6 +184,7 @@ export async function dispatchDueLanes({
     fail('handlers, durable runStore, authorization preflight, and audit callback are required');
   }
   if (requireDurableAudit && audit.durable !== true) fail('durable audit sink is required for production dispatch');
+  if (requireDurableRunStore && runStore.durable !== true) fail('durable run store is required for production dispatch');
   const writeAudit = typeof audit === 'function' ? audit : event => audit.append(event);
   const minute = new Date(now);
   minute.setUTCSeconds(0, 0);
