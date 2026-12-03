@@ -56,3 +56,15 @@ Before any content/code work product is published, deployed, or integrated, its 
 ## Test
 
 Run: node --test server/neo-scheduler/*.test.mjs
+
+## Gate 080 staging acceptance boundary
+
+The staging-harness.mjs fixture is deliberately synthetic. It registers exactly one no-op lane under one of the five canonical parent identities, writes only in-memory test receipts, and refuses construction unless stagingMode: true and externalSideEffects: false are explicit. It is not a production handler registry and must not be deployed as one.
+
+The dispatcher supports a mandatory Relay preflight (requireRelayReceipt: true) and accepts either a durable audit callback or the append() interface returned by createRedisAuditSink. Production enforcement can require both audit.durable === true and runStore.durable === true.
+
+The Redis run store now uses atomic Lua scripts for run claiming and terminal receipt transitions. Running claims carry a bounded lease; an expired lease can be reclaimed after process restart, while completed/failed receipts remain idempotently terminal. Corrupt receipts fail closed.
+
+The Gate 080 GitHub Actions workflow runs only synthetic tests. A green CI result does not establish a live NEO Pass grant, live Redis persistence, or a real Relay receipt. The existing Render Key Value resource neo-crown-security-staging was found suspended with persistence disabled during the 2026-12-03 staging inventory. It is not a valid durable scheduler datastore.
+
+**Activation remains prohibited** until a real NEO Pass scheduler grant and step-up verifier, durable staging Redis, authoritative Relay intake/receipt verifier, and isolated staging heartbeat test matrix are independently evidenced. No production lane, handler, heartbeat, or parent-agent schedule is activated by this code.
