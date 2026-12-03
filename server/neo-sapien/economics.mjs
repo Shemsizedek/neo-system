@@ -2,7 +2,7 @@ const BPS = 10000n;
 const CES_LEVY_BPS = 9n; // 0.09% only on eligible CES mutual-credit transactions
 const units = (v, field) => {
   if (typeof v !== 'string' && typeof v !== 'bigint' && !Number.isSafeInteger(v)) throw new TypeError(field + ' must be integer smallest units');
-  const s = String(v); if (!/^(0|[1-9]\\d*)$/.test(s)) throw new TypeError(field + ' must be a non-negative integer'); return BigInt(s);
+  const s = String(v); if (!/^(0|[1-9]\d*)$/.test(s)) throw new TypeError(field + ' must be a non-negative integer'); return BigInt(s);
 };
 const str = v => v.toString();
 const required = (v, field) => { if (typeof v !== 'string' || !v.trim()) throw new TypeError(field + ' required'); return v.trim(); };
