@@ -120,7 +120,7 @@ export function createSchedulerNeopassAuthorizationBridge({
         const claims = req.neopassClaims || {};
         if (!subject || claims.sub !== subject) return json(res, 401, { error: 'neopass_identity_required' }), true;
         const member = await authService.session(subject, claims);
-        if (member?.neopassStatus !== 'active' && member?.role !== 'executive-admin') return json(res, 403, { error: 'active_neopass_membership_required' }), true;
+        if ((member?.neopassStatus !== 'active' && member?.role !== 'executive-admin') || (member?.subject && member.subject !== subject)) return json(res, 403, { error: 'active_neopass_membership_required' }), true;
         if (await verifyPasskeyStepUp({ subject, claims, request: req }) !== true) return json(res, 403, { error: 'fresh_passkey_step_up_required' }), true;
         if (await validateTargets({ subject, parentIds: requested.parentIds, laneIds: requested.laneIds }) !== true) {
           return json(res, 400, { error: 'scheduler_targets_not_registered' }), true;
@@ -139,11 +139,16 @@ export function createSchedulerNeopassAuthorizationBridge({
           expiresAt: new Date(clock() + 30 * 24 * 60 * 60 * 1000).toISOString(),
         });
         const code = randomBytes(32).toString('base64url');
-        await codeStore.issue(code, {
-          subject, grantId: grant.id, clientId, redirectUri,
-          challenge: requested.challenge, state: requested.state,
-          expiresMs: clock() + CODE_TTL_MS,
-        });
+        try {
+          await codeStore.issue(code, {
+            subject, grantId: grant.id, clientId, redirectUri,
+            challenge: requested.challenge, state: requested.state,
+            expiresMs: clock() + CODE_TTL_MS,
+          });
+        } catch (error) {
+          await grantStore.revoke({ id: grant.id, subject });
+          throw error;
+        }
         const target = new URL(redirectUri);
         target.searchParams.set('code', code);
         target.searchParams.set('state', requested.state);
@@ -210,5 +215,5 @@ export async function verifySchedulerServiceToken(token, {
     || grant.expiresAt <= new Date(currentMs).toISOString()
     || JSON.stringify(grant.parentIds) !== JSON.stringify(claims.parent_ids)
     || JSON.stringify(grant.laneIds) !== JSON.stringify(claims.lane_ids)) return null;
-  return { subject: claims.sub, issuer: claims.iss, audience: clientId, scope: NEO_SCHEDULER_SCOPE, grantId: grant.id, parentIds: grant.parentIds, laneIds: grant.laneIds };
+  return { subject: claims.sub, issuer: claims.iss, audience: clientId, scope: NEO_SCHEDULER_SCOPE, grantId: grant.id, parentIds: grant.parentIds, laneIds: grant.laneIds, claims };
 }
