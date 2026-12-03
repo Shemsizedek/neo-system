@@ -183,3 +183,68 @@ test('audit outage blocks handler execution before side effects', async () => {
   assert.equal(results[0].status, 'failed');
   assert.equal(calls, 0);
 });
+
+test('staging dispatch requires a verified Relay receipt before the handler', async () => {
+  const registry = baseRegistry();
+  const store = createMemoryRunStore();
+  const events = [];
+  let calls = 0;
+  const results = await dispatchDueLanes({
+    registry, now: new Date('2026-12-02T16:05:00Z'),
+    handlers: { noop: async () => { calls += 1; return { dryRun: true }; } },
+    runStore: store,
+    authorizationContext: async () => ({
+      mission: { id: 'synthetic-mission-1' }, destination: 'staging-only',
+      approval: { id: 'synthetic-approval' },
+      artifact: { sha256: 'a'.repeat(64), content: 'synthetic-only' },
+      correlationId: 'synthetic-correlation-1',
+    }),
+    authorize: async () => ({ allowed: true }),
+    relayGate: async context => {
+      events.push('relay');
+      assert.equal(context.mission.id, 'synthetic-mission-1');
+      return { accepted: true, receiptId: 'synthetic-relay-receipt' };
+    },
+    requireRelayReceipt: true,
+    audit: async event => { events.push(event.event); },
+    env: { NEO_TEST_LANE_ENABLED: 'true' },
+  });
+  assert.equal(results[0].status, 'completed');
+  assert.equal(calls, 1);
+  assert.deepEqual(events, ['relay', 'lane.started', 'lane.completed']);
+});
+
+test('missing Relay receipt or Relay outage prevents staging handler execution', async () => {
+  for (const relayGate of [
+    async () => ({ accepted: false }),
+    async () => { throw new Error('relay unavailable'); },
+  ]) {
+    const registry = baseRegistry();
+    const store = createMemoryRunStore();
+    let calls = 0;
+    const results = await dispatchDueLanes({
+      registry, now: new Date('2026-12-02T16:05:00Z'),
+      handlers: { noop: async () => { calls += 1; } },
+      runStore: store,
+      authorizationContext: async () => ({
+        mission: { id: 'synthetic-mission-2' }, destination: 'staging-only',
+        artifact: { sha256: 'b'.repeat(64), content: 'synthetic-only' },
+      }),
+      authorize: async () => ({ allowed: true }),
+      relayGate, requireRelayReceipt: true,
+      audit: async () => {},
+      env: { NEO_TEST_LANE_ENABLED: 'true' },
+    });
+    assert.equal(results[0].status, 'failed');
+    assert.equal(calls, 0);
+  }
+});
+
+test('production-style staging dispatch cannot omit the Relay gate', async () => {
+  await assert.rejects(() => dispatchDueLanes({
+    registry: baseRegistry(), now: new Date('2026-12-02T16:05:00Z'),
+    handlers: { noop: async () => ({}) }, runStore: createMemoryRunStore(),
+    authorize: async () => ({ allowed: true }), audit: async () => {},
+    requireRelayReceipt: true, env: { NEO_TEST_LANE_ENABLED: 'true' },
+  }), /Relay intake receipt required/);
+});
