@@ -37,7 +37,7 @@ dispatchDueLanes requires all of the following to be injected:
 - audit callback writing a durable audit receipt;
 - lane-specific environment kill switch set to the exact string true.
 
-A production run store must make claim atomic across concurrent workers and persist receipts durably. The included createMemoryRunStore is test-only and is not suitable for production, multi-process operation, or restarts.
+A production run store must make claim atomic across concurrent workers and persist receipts durably. The included createMemoryRunStore is test-only and is not suitable for production, multi-process operation, or restarts. A durable Upstash Redis adapter is provided in redis-run-store.mjs; it requires configured credentials, an operational Redis service, and explicit wiring. The adapter has not been connected to a live dispatcher.
 
 Handlers must honor AbortSignal and must not start irreversible work before authorization and any required approval. The timeout race bounds the dispatcher wait; a handler that ignores AbortSignal could continue running after timeout. Therefore production handlers must be cancellation-aware and idempotent.
 
@@ -50,7 +50,7 @@ Before any content/code work product is published, deployed, or integrated, its 
 - Registry contains the five parent identities and zero active lanes.
 - No existing ChatGPT parent schedule has been changed.
 - No dispatcher heartbeat is enabled.
-- No production run-store or authorization adapter is wired.
+- A durable Redis run-store adapter exists but is not configured or wired into a live dispatcher.
 - No deployment or production activation is authorized by this implementation.
 
 ## Test
