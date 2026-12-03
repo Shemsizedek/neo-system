@@ -63,19 +63,20 @@ test('Relay gate submits only artifact metadata and requires a matching verifiab
     intake: async (request, options) => { submitted = { request, options }; return { receipt: 'opaque' }; },
     verifyReceipt: async (_receipt, request) => ({ valid: true, receiptId: 'relay-1', artifactHash: request.artifactHash, missionId: request.missionId, destination: request.destination, parentId: request.parentId, laneId: request.laneId, approvalClass: request.approvalClass, correlationId: request.correlationId }),
   });
-  const result = await gate({ ...base, artifact: { sha256: 'a'.repeat(64) }, correlationId: 'corr-1' });
+  const result = await gate({ ...base, artifact: { sha256: 'a'.repeat(64), content: 'approved draft artifact' }, correlationId: 'corr-1' });
   assert.equal(result.accepted, true);
   assert.equal(result.receiptId, 'relay-1');
   assert.equal(submitted.request.artifactHash, 'a'.repeat(64));
+  assert.equal(submitted.artifact.content, 'approved draft artifact');
   assert.equal(submitted.options.idempotencyKey, 'corr-1');
   assert.equal('content' in submitted.request, false);
 });
 
 test('Relay gate fails closed on unavailable intake and invalid receipt', async () => {
   const unavailable = createSchedulerRelayGate({ intake: async () => { throw new Error('offline'); }, verifyReceipt: async () => ({ valid: true }) });
-  await assert.rejects(() => unavailable({ ...base, artifact: { sha256: 'b'.repeat(64) } }), /offline/);
+  await assert.rejects(() => unavailable({ ...base, artifact: { sha256: 'b'.repeat(64), contentRef: 'relay-upload://artifact-1' } }), /offline/);
   const invalid = createSchedulerRelayGate({ intake: async () => ({}), verifyReceipt: async () => ({ valid: false }) });
-  await assert.rejects(() => invalid({ ...base, artifact: { sha256: 'b'.repeat(64) } }), /relay_receipt_missing_or_invalid/);
+  await assert.rejects(() => invalid({ ...base, artifact: { sha256: 'b'.repeat(64), contentRef: 'relay-upload://artifact-1' } }), /relay_receipt_missing_or_invalid/);
 });
 
 test('Redis audit sink appends allowlisted metadata atomically and supports lookup', async () => {
