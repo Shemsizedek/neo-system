@@ -243,3 +243,29 @@ test('project transfer APIs preserve round-trip lineage', async () => {
     r=await request(server,'/api/ai/projects/p1/transfers'); const hist=await r.json(); assert.equal(hist.transfers.length,2); assert.equal(hist.transfers[0].previousTransferId,'e1')
   })
 })
+
+test('opt-in NeMo Relay scopes wrap authenticated mission execution without bypassing approval', async () => {
+  const calls = []
+  const nemoRelayLoader = async () => ({
+    ScopeType: { Agent: 'agent' },
+    withScope: async (name, type, callback) => {
+      calls.push({ name, type })
+      return callback()
+    },
+  })
+  await withServer(() => createNeoAiGatewayServer({
+    router,
+    resolveTrustedIdentity: trusted,
+    nemoRelayEnabled: true,
+    nemoRelayLoader,
+  }), async server => {
+    const response = await request(server, '/api/ai/execute', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ objective: 'Publish change', capability: 'frontend', actions: ['publish'] }),
+    })
+    assert.equal(response.status, 202)
+    assert.equal((await response.json()).status, 'awaiting_approval')
+    assert.deepEqual(calls, [{ name: 'neo-ai-gateway.execute', type: 'agent' }])
+  })
+})
