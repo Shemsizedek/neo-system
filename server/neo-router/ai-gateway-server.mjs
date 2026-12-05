@@ -52,16 +52,16 @@ function normalizeMission(body, subjectId) {
     missionId: typeof body.missionId === 'string' && body.missionId.trim() ? body.missionId.trim() : `NEO-AI-${randomUUID()}`,
     objective,
     capability,
-    system: typeof body.system === 'string' && body.system.trim() ? body.system.trim() : undefined,
-    perspectiveContext: typeof body.perspectiveContext === 'string' && body.perspectiveContext.trim() ? body.perspectiveContext.trim() : undefined,
-    previousResponseId: typeof body.previousResponseId === 'string' && body.previousResponseId.trim() ? body.previousResponseId.trim() : undefined,
+    system: capability === 'deepseek-advisory' ? undefined : typeof body.system === 'string' && body.system.trim() ? body.system.trim() : undefined,
+    perspectiveContext: capability === 'deepseek-advisory' ? undefined : typeof body.perspectiveContext === 'string' && body.perspectiveContext.trim() ? body.perspectiveContext.trim() : undefined,
+    previousResponseId: capability === 'deepseek-advisory' ? undefined : typeof body.previousResponseId === 'string' && body.previousResponseId.trim() ? body.previousResponseId.trim() : undefined,
     maxTokens: Number.isFinite(body.maxTokens) ? Math.min(Math.max(Math.trunc(body.maxTokens), 1), 8192) : undefined,
     actions: Array.isArray(body.actions) ? body.actions.filter((value) => typeof value === 'string') : [],
     preferredProviders: Array.isArray(body.preferredProviders) ? body.preferredProviders.filter((value) => typeof value === 'string') : [],
     excludedProviders: Array.isArray(body.excludedProviders) ? body.excludedProviders.filter((value) => typeof value === 'string') : [],
-    threadId: typeof body.threadId === 'string' && body.threadId.trim() ? body.threadId.trim() : undefined,
-    knowledgeAttachments: Array.isArray(body.knowledgeAttachments) ? body.knowledgeAttachments.filter(value => typeof value === 'string').slice(0, 8) : [],
-    autoKnowledge: body.autoKnowledge !== false,
+    threadId: capability === 'deepseek-advisory' ? undefined : typeof body.threadId === 'string' && body.threadId.trim() ? body.threadId.trim() : undefined,
+    knowledgeAttachments: capability === 'deepseek-advisory' ? [] : Array.isArray(body.knowledgeAttachments) ? body.knowledgeAttachments.filter(value => typeof value === 'string').slice(0, 8) : [],
+    autoKnowledge: capability === 'deepseek-advisory' ? false : body.autoKnowledge !== false,
     metadata: { subjectId },
   }
 }
@@ -73,6 +73,7 @@ export function createNeoAiGatewayServer({
   conversationStore,
   providerTelemetryStore,
   museProjectStore,
+  resolveDeepSeekAuthorization,
 } = {}) {
   return http.createServer(async (req, res) => {
     try {
@@ -256,9 +257,20 @@ export function createNeoAiGatewayServer({
 
       if (req.method === 'POST' && url.pathname === '/api/ai/execute') {
         if (typeof resolveTrustedIdentity !== 'function') return respond(res, 401, { error: 'neopass_identity_required' })
-        const subjectId = trustedSubject(await resolveTrustedIdentity(req))
+        const identity = await resolveTrustedIdentity(req)
+        const subjectId = trustedSubject(identity)
         const body = await readJson(req)
         const mission = normalizeMission(body, subjectId)
+        if (mission.capability === 'deepseek-advisory') {
+          const authorization = typeof resolveDeepSeekAuthorization === 'function'
+            ? await resolveDeepSeekAuthorization({ identity, subjectId, objective: mission.objective })
+            : null
+          if (authorization?.approved !== true || !['public', 'synthetic'].includes(authorization.dataClassification)) {
+            return respond(res, 403, { error: 'deepseek_external_transmission_not_approved' })
+          }
+          mission.dataClassification = authorization.dataClassification
+          mission.externalTransmissionApproved = true
+        }
         let thread = null
         if (mission.threadId) {
           if (!conversationStore) return respond(res, 503, { error: 'conversation_store_unavailable' })

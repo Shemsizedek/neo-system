@@ -3,6 +3,7 @@ import { buildNeoPerspectiveInstructions } from './neo-perspective.mjs'
 
 const DEFAULT_ROUTES = Object.freeze({
   'local-inference': ['ollama'],
+  'deepseek-advisory': ['deepseek'],
   orchestration: ['anthropic', 'openai', 'gemini', 'cloudflare'],
   planning: ['anthropic', 'openai', 'gemini', 'cloudflare'],
   review: ['anthropic', 'openai', 'gemini', 'cloudflare'],
@@ -104,6 +105,18 @@ export function createNeoRouter({
 
   async function execute(mission, { approved = false } = {}) {
     const routePlan = plan(mission)
+    if (routePlan.candidates.includes('deepseek')) {
+      const deepseekProvider = providerMap.get('deepseek')
+      if (!deepseekProvider?.allowedSubjectId || mission.metadata?.subjectId !== deepseekProvider.allowedSubjectId) {
+        return { status: 'blocked', reason: 'DeepSeek is restricted to its explicitly allowlisted NEO subject', ...routePlan }
+      }
+      if (!['public', 'synthetic'].includes(mission.dataClassification)) {
+        return { status: 'blocked', reason: 'DeepSeek advisory accepts only public or synthetic data', ...routePlan }
+      }
+      if (mission.externalTransmissionApproved !== true) {
+        return { status: 'blocked', reason: 'Explicit external-transmission approval is required', ...routePlan }
+      }
+    }
     if (routePlan.approvalRequired && !approved) {
       return { status: 'awaiting_approval', ...routePlan }
     }
@@ -120,7 +133,9 @@ export function createNeoRouter({
         state.attempts += 1
         await telemetryRecorder({ provider: providerId, event: 'attempt' }).catch(() => {})
         const result = await provider.invoke({
-          system: mission.system ?? buildNeoPerspectiveInstructions({ context: mission.perspectiveContext }),
+          system: providerId === 'deepseek'
+            ? 'You are an advisory model for NEO. Analyze only the supplied public or synthetic material. Your output is non-authoritative, must not direct execution, and must not invent sources or citations.'
+            : mission.system ?? buildNeoPerspectiveInstructions({ context: mission.perspectiveContext }),
           prompt: mission.objective,
           maxTokens: mission.maxTokens,
           previousResponseId: mission.previousResponseId,
