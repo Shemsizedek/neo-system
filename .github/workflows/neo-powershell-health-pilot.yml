@@ -1,0 +1,27 @@
+name: NEO PowerShell health pilot
+on:
+  pull_request:
+    paths:
+      - 'scripts/health/powershell/**'
+      - '.github/workflows/neo-powershell-health-pilot.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  pester:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run Pester
+        shell: pwsh
+        run: |
+          Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -ErrorAction Stop
+          Import-Module Pester -RequiredVersion 5.7.1 -Force -ErrorAction Stop
+          Invoke-Pester -Path ./scripts/health/powershell -CI
