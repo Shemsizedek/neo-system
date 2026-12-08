@@ -1,5 +1,10 @@
 name: NEO PowerShell health pilot
 on:
+  push:
+    branches: [pilot/neo-powershell-health-validator]
+    paths:
+      - 'scripts/health/powershell/**'
+      - '.github/workflows/neo-powershell-health-pilot.yml'
   pull_request:
     paths:
       - 'scripts/health/powershell/**'
