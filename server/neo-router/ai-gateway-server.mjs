@@ -5,6 +5,7 @@ import { providersFromEnv } from './providers.mjs'
 import { buildKnowledgeContext } from './knowledge-context.mjs'
 import { parseMuseHandoff } from './muse-handoff.mjs'
 import { buildMuseBrief } from './muse-brief.mjs'
+import { buildExecutionEnvelope } from './response-envelope.mjs'
 import { libraryAsset } from '../holytemples-adapter/adapter.mjs'
 
 const MAX_BODY_BYTES = 64 * 1024
@@ -282,7 +283,10 @@ export function createNeoAiGatewayServer({
           mission.perspectiveContext = [mission.perspectiveContext, knowledge.context].filter(Boolean).join('\n\n')
         }
         const approved = body.approved === true
-        const result = await router.execute(mission, { approved })
+        const requestId = `NEO-REQ-${randomUUID()}`
+        const startedAt = Date.now()
+        const outcome = await router.execute(mission, { approved })
+        const result = buildExecutionEnvelope(outcome, { requestId, startedAt, finishedAt: Date.now() })
         if (mission.threadId && result.status === 'completed') {
           await conversationStore.appendTurn({
             subjectId,
