@@ -1,0 +1,125 @@
+openapi: 3.1.0
+info:
+  title: NEO Sapien Network API
+  version: 0.1.0-draft
+  description: >-
+    Draft interface contract for a future authenticated, audited backend.
+    NO service is deployed by committing this file. All endpoints are proposed.
+servers: []
+security:
+  - NeoPass: []
+paths:
+  /v1/opportunities:
+    get:
+      operationId: listOpportunities
+      summary: Authorized procurement pipeline records
+      parameters:
+        - in: query
+          name: stage
+          schema: { type: string, enum: [DISCOVERED, QUALIFYING, BID, NO_BID, SUBMITTED, AWARDED, LOST] }
+      responses:
+        '200':
+          description: Authorized records, source-backed where verified
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Opportunity' } }
+    post:
+      operationId: createOpportunityDraft
+      summary: Create internal capture draft (never submit a bid)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OpportunityInput' }
+      responses:
+        '201': { description: Draft saved }
+  /v1/work-items:
+    get:
+      operationId: listAssignedWork
+      summary: List work items scoped to authenticated authorized role
+      responses:
+        '200':
+          description: Role-scoped task records
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/WorkItem' } }
+  /v1/relay/assignments:
+    post:
+      operationId: submitRelayAssignment
+      summary: Proposed authenticated Relay dispatch
+      description: Must be implemented with actual durable transport, idempotency and signed receipts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RelayAssignment' }
+      responses:
+        '202':
+          description: Only return after authenticated durable receipt is persisted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RelayReceipt' }
+        '503': { description: Relay unavailable; no fictitious dispatch }
+components:
+  securitySchemes:
+    NeoPass:
+      type: openIdConnect
+      openIdConnectUrl: https://placeholder.invalid/.well-known/openid-configuration
+      description: PLACEHOLDER only. Replace after verifying actual NEOPass OIDC issuer.
+  schemas:
+    OpportunityInput:
+      type: object
+      required: [agency, title, source_url]
+      properties:
+        agency: { type: string, maxLength: 100 }
+        title: { type: string, maxLength: 140 }
+        solicitation_id: { type: [string, 'null'] }
+        source_url: { type: string, format: uri }
+        deadline: { type: [string, 'null'], format: date-time }
+        stage: { type: string, enum: [DISCOVERED, QUALIFYING, BID, NO_BID, SUBMITTED, AWARDED, LOST] }
+        evidence_verified: { type: boolean, default: false }
+    Opportunity:
+      allOf:
+        - $ref: '#/components/schemas/OpportunityInput'
+        - type: object
+          required: [id, created_at]
+          properties:
+            id: { type: string, format: uuid }
+            created_at: { type: string, format: date-time }
+    WorkItem:
+      type: object
+      required: [id, title, acceptance_criteria, stage]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        assigned_member_id: { type: [string, 'null'] }
+        acceptance_criteria: { type: string }
+        stage: { type: string, enum: [DRAFT, OFFERED, ACCEPTED, IN_REVIEW, VERIFIED, REJECTED, APPEALED, CLOSED] }
+        agreed_rate_usd: { type: [number, 'null'], minimum: 0 }
+    RelayAssignment:
+      type: object
+      required: [assignment_id, recipient, workstream, task, payload_sha256, approval_gate]
+      properties:
+        assignment_id: { type: string }
+        recipient: { type: string }
+        workstream: { type: string }
+        task: { type: string }
+        payload_sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        approval_gate: { type: string }
+        idempotency_key: { type: string }
+    RelayReceipt:
+      type: object
+      required: [receipt_id, assignment_id, status, persisted_at]
+      properties:
+        receipt_id: { type: string }
+        assignment_id: { type: string }
+        status: { type: string, enum: [DURABLY_RECEIVED] }
+        persisted_at: { type: string, format: date-time }
+        recipient_ack_id: { type: [string, 'null'] }
