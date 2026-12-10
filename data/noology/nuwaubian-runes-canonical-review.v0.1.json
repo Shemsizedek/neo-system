@@ -1,0 +1,338 @@
+{
+  "schema": "neo.noology.nuwaubian-runes.registry.v0.1",
+  "status": "REVIEW_DRAFT_NOT_CANONICAL",
+  "date": "2026-12-10",
+  "source_of_truth_policy": "Owner original reference chart and images control where available; GitHub doctrine registry provides working sequence; Gate 057 provides owner corrections.",
+  "source_refs": [
+    "https://github.com/Shemsizedek/neo-system/blob/main/data/noology/nuwaubian-runes-rekai-gisd-registry.md",
+    "https://docs.google.com/document/d/1BNBsBVCaDsEk6fxuUSeqowG1Jdn6W9BZ2h3ENa6qbF8/edit",
+    "https://github.com/Shemsizedek/neo-system/blob/main/public/urim-wa-thummim/index.html"
+  ],
+  "governance": {
+    "mode": "DRAFT_AND_QUEUE_ONLY",
+    "independent_review": "PENDING",
+    "owner_approval": "PENDING",
+    "production_sync": "BLOCKED",
+    "publication": "BLOCKED",
+    "unverified_neutral_total": "Nine stated in Oracle interface; confirmed Hayuh and Blank; Dafu orientation-invariant; other neutral identities pending"
+  },
+  "consistency_flags": [
+    "Owner Gate 057 Batul reversed is Villain; retain over generic opposite suggestions.",
+    "Dafu same meaning both orientations; not assert binary reversal.",
+    "Oracle interface gives secondary glosses absent in GitHub doctrine; not automatically canonical.",
+    "Ka'Wuh vs Ka'wub and Harukhant vs Harukant aliases pending owner/primary chart reconciliation.",
+    "No validated original glyph binary IDs; do not substitute invented sigils.",
+    "Blank, Hayuh lack reverse.",
+    "No negative meanings invented for remaining rune entries."
+  ],
+  "runes": [
+    {
+      "id": "NUR-01",
+      "sequence": 1,
+      "name": "Nasuf",
+      "aliases": [],
+      "upright_meaning": "Self",
+      "reverse_rule": "pending_verified_neutral_classification",
+      "reversed_meaning": null,
+      "source_status": "working-doctrine; source glyph/owner chart verification pending",
+      "glyph_asset_id": null,
+      "artwork_override": null
+    },
+    {
+      "id": "NUR-02",
+      "sequence": 2,
+      "name": "Sharukuf",
+      "aliases": [],
+      "upright_meaning": "Unity / partnership",
+      "reverse_rule": "pending_verified_neutral_classification",
+      "reversed_meaning": null,
+      "source_status": "working-doctrine; source glyph/owner chart verification pending",
+      "glyph_asset_id": null,
+      "artwork_override": null
+    },
+    {
+      "id": "NUR-03",
+      "sequence": 3,
+      "name": "Rawuh",
+      "aliases": [],
+      "upright_meaning": "Messenger / spirit",
+      "reverse_rule": "pending_verified_neutral_classification",
+      "reversed_meaning": null,
+      "source_status": "working-doctrine; source glyph/owner chart verification pending",
+      "glyph_asset_id": null,
+      "artwork_override": null
+    },
+    {
+      "id": "NUR-04",
+      "sequence": 4,
+      "name": "Hen",
+      "aliases": [],
+      "upright_meaning": "Inherited pathways",
+      "reverse_rule": "pending_verified_neutral_classification",
+      "reversed_meaning": null,
+      "source_status": "working-doctrine; source glyph/owner chart verification pending",
+      "glyph_asset_id": null,
+      "artwork_override": null
+    },
+    {
+      "id": "NUR-05",
+      "sequence": 5,
+      "name": "Gawu",
+      "aliases": [],
+      "upright_meaning": "Change and growth",
+      "reverse_rule": "pending_verified_neutral_classification",
+      "reversed_meaning": null,
+      "source_status": "working-doctrine; source glyph/owner chart verification pending",
+      "glyph_asset_id": null,
+      "artwork_override": null
+    },
+    {
+      "id": "NUR-06",
+      "sequence": 6,
+      "name": "Sarun",
+      "aliases": [],
+      "upright_meaning": "Secret",
+      "reverse_rule": "pending_verified_neutral_classification",
+      "reversed_meaning": null,
+      "source_status": "working-doctrine; source glyph/owner chart verification pending",
+      "glyph_asset_id": null,
+      "artwork_override": "Eye of Horus/Udjat"
+    },
+    {
+      "id": "NUR-07",
+      "sequence": 7,
+      "name": "Ka'Wuh",
+      "aliases": [
+        "Ka’wub",
+        "Ka'wub",
+        "Ka’Wuh"
+      ],
+      "upright_meaning": "Difficulty",
+      "reverse_rule": "pending_verified_neutral_classification",
+      "reversed_meaning": null,
+      "source_status": "working-doctrine; source glyph/owner chart verification pending",
+      "glyph_asset_id": null,
+      "artwork_override": null
+    },
+    {
+      "id": "NUR-08",
+      "sequence": 8,
+      "name": "Batul",
+      "aliases": [],
+      "upright_meaning": "Hero",
+      "reverse_rule": "pending_verified_neutral_classification",
+      "reversed_meaning": "Villain",
+      "source_status": "working-doctrine; source glyph/owner chart verification pending",
+      "glyph_asset_id": null,
+      "artwork_override": "Horus"
+    },
+    {
+      "id": "NUR-09",
+      "sequence": 9,
+      "name": "Dafu",
+      "aliases": [],
+      "upright_meaning": "Power",
+      "reverse_rule": "invariant",
+      "reversed_meaning": null,
+      "source_status": "working-doctrine; source glyph/owner chart verification pending",
+      "glyph_asset_id": null,
+      "artwork_override": null
+    },
+    {
+      "id": "NUR-10",
+      "sequence": 10,
+      "name": "Istahraas",
+      "aliases": [],
+      "upright_meaning": "Emotional control / emotional intelligence",
+      "reverse_rule": "pending_verified_neutral_classification",
+      "reversed_meaning": null,
+      "source_status": "working-doctrine; source glyph/owner chart verification pending",
+      "glyph_asset_id": null,
+      "artwork_override": null
+    },
+    {
+      "id": "NUR-11",
+      "sequence": 11,
+      "name": "Mamluk",
+      "aliases": [],
+      "upright_meaning": "Successful fulfillment",
+      "reverse_rule": "pending_verified_neutral_classification",
+      "reversed_meaning": null,
+      "source_status": "working-doctrine; source glyph/owner chart verification pending",
+      "glyph_asset_id": null,
+      "artwork_override": null
+    },
+    {
+      "id": "NUR-12",
+      "sequence": 12,
+      "name": "Faruh",
+      "aliases": [],
+      "upright_meaning": "Light, joy, happiness",
+      "reverse_rule": "pending_verified_neutral_classification",
+      "reversed_meaning": null,
+      "source_status": "working-doctrine; source glyph/owner chart verification pending",
+      "glyph_asset_id": null,
+      "artwork_override": null
+    },
+    {
+      "id": "NUR-13",
+      "sequence": 13,
+      "name": "Hasud",
+      "aliases": [],
+      "upright_meaning": "Harvest",
+      "reverse_rule": "pending_verified_neutral_classification",
+      "reversed_meaning": null,
+      "source_status": "working-doctrine; source glyph/owner chart verification pending",
+      "glyph_asset_id": null,
+      "artwork_override": null
+    },
+    {
+      "id": "NUR-14",
+      "sequence": 14,
+      "name": "Faatuh",
+      "aliases": [],
+      "upright_meaning": "Opening, clarity, fire",
+      "reverse_rule": "pending_verified_neutral_classification",
+      "reversed_meaning": null,
+      "source_status": "working-doctrine; source glyph/owner chart verification pending",
+      "glyph_asset_id": null,
+      "artwork_override": null
+    },
+    {
+      "id": "NUR-15",
+      "sequence": 15,
+      "name": "Mujahud",
+      "aliases": [],
+      "upright_meaning": "Spirit, battles, wars",
+      "reverse_rule": "pending_verified_neutral_classification",
+      "reversed_meaning": null,
+      "source_status": "working-doctrine; source glyph/owner chart verification pending",
+      "glyph_asset_id": null,
+      "artwork_override": null
+    },
+    {
+      "id": "NUR-16",
+      "sequence": 16,
+      "name": "Zaru",
+      "aliases": [],
+      "upright_meaning": "Fertility, birth, developing",
+      "reverse_rule": "pending_verified_neutral_classification",
+      "reversed_meaning": null,
+      "source_status": "working-doctrine; source glyph/owner chart verification pending",
+      "glyph_asset_id": null,
+      "artwork_override": null
+    },
+    {
+      "id": "NUR-17",
+      "sequence": 17,
+      "name": "Harukhant",
+      "aliases": [
+        "Harukant"
+      ],
+      "upright_meaning": "Transition and movement",
+      "reverse_rule": "pending_verified_neutral_classification",
+      "reversed_meaning": null,
+      "source_status": "working-doctrine; source glyph/owner chart verification pending",
+      "glyph_asset_id": null,
+      "artwork_override": null
+    },
+    {
+      "id": "NUR-18",
+      "sequence": 18,
+      "name": "Sabub",
+      "aliases": [],
+      "upright_meaning": "Conducting powers and water",
+      "reverse_rule": "pending_verified_neutral_classification",
+      "reversed_meaning": null,
+      "source_status": "working-doctrine; source glyph/owner chart verification pending",
+      "glyph_asset_id": null,
+      "artwork_override": null
+    },
+    {
+      "id": "NUR-19",
+      "sequence": 19,
+      "name": "Matur",
+      "aliases": [],
+      "upright_meaning": "Elemental powers, fire, Creator",
+      "reverse_rule": "pending_verified_neutral_classification",
+      "reversed_meaning": null,
+      "source_status": "working-doctrine; source glyph/owner chart verification pending",
+      "glyph_asset_id": null,
+      "artwork_override": null
+    },
+    {
+      "id": "NUR-20",
+      "sequence": 20,
+      "name": "Safur",
+      "aliases": [],
+      "upright_meaning": "Journey, union and communication",
+      "reverse_rule": "pending_verified_neutral_classification",
+      "reversed_meaning": null,
+      "source_status": "working-doctrine; source glyph/owner chart verification pending",
+      "glyph_asset_id": null,
+      "artwork_override": null
+    },
+    {
+      "id": "NUR-21",
+      "sequence": 21,
+      "name": "Bab",
+      "aliases": [],
+      "upright_meaning": "Gateway to higher realms",
+      "reverse_rule": "pending_verified_neutral_classification",
+      "reversed_meaning": null,
+      "source_status": "working-doctrine; source glyph/owner chart verification pending",
+      "glyph_asset_id": null,
+      "artwork_override": null
+    },
+    {
+      "id": "NUR-22",
+      "sequence": 22,
+      "name": "Najuh",
+      "aliases": [],
+      "upright_meaning": "Results, breakthroughs and transformation",
+      "reverse_rule": "pending_verified_neutral_classification",
+      "reversed_meaning": null,
+      "source_status": "working-doctrine; source glyph/owner chart verification pending",
+      "glyph_asset_id": null,
+      "artwork_override": null
+    },
+    {
+      "id": "NUR-23",
+      "sequence": 23,
+      "name": "Bagum",
+      "aliases": [],
+      "upright_meaning": "Winter, stillness and powerless",
+      "reverse_rule": "pending_verified_neutral_classification",
+      "reversed_meaning": null,
+      "source_status": "working-doctrine; source glyph/owner chart verification pending",
+      "glyph_asset_id": null,
+      "artwork_override": null
+    },
+    {
+      "id": "NUR-24",
+      "sequence": 24,
+      "name": "Hayuh",
+      "aliases": [],
+      "upright_meaning": "Life force and wholeness",
+      "reverse_rule": "none",
+      "reversed_meaning": null,
+      "source_status": "working-doctrine; source glyph/owner chart verification pending",
+      "glyph_asset_id": null,
+      "artwork_override": null
+    },
+    {
+      "id": "NUR-25",
+      "sequence": 25,
+      "name": "Blank Card",
+      "aliases": [
+        "Blank"
+      ],
+      "upright_meaning": "Unknown, destiny, beginning and end",
+      "reverse_rule": "none",
+      "reversed_meaning": null,
+      "source_status": "working-doctrine; source glyph/owner chart verification pending",
+      "glyph_asset_id": null,
+      "artwork_override": null
+    }
+  ]
+}
