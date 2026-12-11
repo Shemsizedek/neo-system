@@ -1,10 +1,9 @@
 export const PROVIDER_ROLES = Object.freeze({
-  ollama: ['local-inference'],
   anthropic: ['orchestration', 'planning', 'review'],
   openai: ['reasoning', 'backend', 'tool-use'],
   'meta-muse': ['reasoning', 'tool-use', 'multimodal', 'design', 'media', 'personalization'],
   gemini: ['frontend', 'design', 'multimodal'],
-  cloudflare: ['edge', 'internet-of-things', 'resilience', 'low-latency'],
+  ollama: ['local-inference', 'edge', 'internet-of-things', 'resilience', 'low-latency'],
 })
 
 export const HUMAN_APPROVAL_ACTIONS = new Set([

@@ -56,10 +56,18 @@ test('requires guarded experimental handling for future psitronic interfaces', (
   assert.ok(plan.emergingInterfaces.requiredControls.includes('human_approval_for_actuation'))
 })
 
-test('routes edge and IoT work to Workers AI first', async () => {
-  const router = createNeoRouter({ providers: [provider('cloudflare'), provider('openai')] })
+test('routes edge and IoT work to local inference first', async () => {
+  const router = createNeoRouter({ providers: [provider('ollama'), provider('openai')] })
   const result = await router.execute({ missionId: 'M-7', objective: 'Process device telemetry', capability: 'internet-of-things' })
-  assert.equal(result.route, 'cloudflare')
+  assert.equal(result.route, 'ollama')
+})
+
+test('default routes never depend on Cloudflare', () => {
+  const router = createNeoRouter({ providers: [provider('cloudflare'), provider('openai')] })
+  for (const capability of router.health().capabilities) {
+    const plan = router.plan({ missionId: 'M-CF', objective: 'check', capability })
+    assert.ok(!plan.candidates.includes('cloudflare'), `${capability} must not route to cloudflare`)
+  }
 })
 
 test('honors mission provider preference and exclusion without bypassing configuration', () => {
@@ -69,7 +77,7 @@ test('honors mission provider preference and exclusion without bypassing configu
 })
 
 test('reports provider mesh readiness without exposing credentials', () => {
-  const router = createNeoRouter({ providers: [provider('anthropic'), provider('cloudflare', { configured: false })] })
+  const router = createNeoRouter({ providers: [provider('anthropic'), provider('gemini', { configured: false })] })
   assert.deepEqual(router.health().configured, ['anthropic'])
   assert.equal(router.health().providers[1].configured, false)
 })

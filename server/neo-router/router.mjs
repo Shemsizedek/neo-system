@@ -1,22 +1,24 @@
 import { DOCTRINE_PROFILE, EMERGING_INTERFACE_PROFILE, HUMAN_APPROVAL_ACTIONS, PROVIDER_ROLES } from './policy.mjs'
 import { buildNeoPerspectiveInstructions } from './neo-perspective.mjs'
 
+// Cloudflare is intentionally absent: NEO stays decentralized and provider-neutral.
+// Local inference (ollama) is the sovereign fallback for edge, IoT and resilience work.
 const DEFAULT_ROUTES = Object.freeze({
   'local-inference': ['ollama'],
-  orchestration: ['anthropic', 'openai', 'gemini', 'cloudflare'],
-  planning: ['anthropic', 'openai', 'gemini', 'cloudflare'],
-  review: ['anthropic', 'openai', 'gemini', 'cloudflare'],
-  reasoning: ['openai', 'meta-muse', 'anthropic', 'gemini', 'cloudflare'],
-  backend: ['openai', 'anthropic', 'gemini', 'cloudflare'],
-  'tool-use': ['openai', 'meta-muse', 'anthropic', 'gemini', 'cloudflare'],
-  frontend: ['gemini', 'openai', 'anthropic', 'cloudflare'],
-  design: ['gemini', 'meta-muse', 'anthropic', 'openai', 'cloudflare'],
+  orchestration: ['anthropic', 'openai', 'gemini', 'ollama'],
+  planning: ['anthropic', 'openai', 'gemini', 'ollama'],
+  review: ['anthropic', 'openai', 'gemini', 'ollama'],
+  reasoning: ['openai', 'meta-muse', 'anthropic', 'gemini', 'ollama'],
+  backend: ['openai', 'anthropic', 'gemini', 'ollama'],
+  'tool-use': ['openai', 'meta-muse', 'anthropic', 'gemini', 'ollama'],
+  frontend: ['gemini', 'openai', 'anthropic', 'ollama'],
+  design: ['gemini', 'meta-muse', 'anthropic', 'openai', 'ollama'],
   multimodal: ['gemini', 'meta-muse', 'openai', 'anthropic'],
-  edge: ['cloudflare', 'openai', 'anthropic', 'gemini'],
-  'internet-of-things': ['cloudflare', 'openai', 'anthropic', 'gemini'],
-  media: ['gemini', 'meta-muse', 'openai', 'anthropic', 'cloudflare'],
+  edge: ['ollama', 'openai', 'anthropic', 'gemini'],
+  'internet-of-things': ['ollama', 'openai', 'anthropic', 'gemini'],
+  media: ['gemini', 'meta-muse', 'openai', 'anthropic', 'ollama'],
   personalization: ['meta-muse', 'openai', 'gemini', 'anthropic'],
-  resilience: ['cloudflare', 'openai', 'anthropic', 'gemini'],
+  resilience: ['ollama', 'openai', 'anthropic', 'gemini'],
 })
 
 export function createNeoRouter({
