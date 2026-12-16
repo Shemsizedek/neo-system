@@ -192,6 +192,5 @@ export function providersFromEnv(env = process.env) {
     createXAIAdapter({ apiKey: env.XAI_API_KEY, model: env.XAI_MODEL || undefined, timeoutMs }),
     createMetaLlamaAdapter({ apiKey: env.LLAMA_API_KEY, model: env.LLAMA_MODEL || undefined, baseUrl: env.LLAMA_API_BASE || undefined, timeoutMs }),
     gemini,
-    createCloudflareWorkersAIAdapter({ accountId: env.CLOUDFLARE_ACCOUNT_ID, apiToken: env.CLOUDFLARE_API_TOKEN, model: env.CLOUDFLARE_WORKERS_AI_MODEL || undefined, timeoutMs }),
   ]
 }

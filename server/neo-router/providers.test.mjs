@@ -76,7 +76,7 @@ test('Workers AI adapter uses the authenticated account endpoint', async () => {
   assert.equal(request.options.headers.authorization, 'Bearer secret')
 })
 
-test('environment config supports all seven logical providers', () => {
+test('environment config supports six logical providers and no Cloudflare', () => {
   const providers = providersFromEnv({
     ANTHROPIC_API_KEY: 'a', ANTHROPIC_MODEL: 'claude-custom',
     OPENAI_API_KEY: 'o', OPENAI_MODEL: 'openai-custom',
@@ -84,9 +84,9 @@ test('environment config supports all seven logical providers', () => {
     XAI_API_KEY: 'x', XAI_MODEL: 'grok-custom',
     LLAMA_API_KEY: 'l', LLAMA_MODEL: 'llama-custom', LLAMA_API_BASE: 'https://api.llama.com/compat/v1',
     GEMINI_API_KEY: 'g', GEMINI_MODEL: 'gemini-custom',
-    CLOUDFLARE_ACCOUNT_ID: 'c', CLOUDFLARE_API_TOKEN: 't', CLOUDFLARE_WORKERS_AI_MODEL: '@cf/custom',
+    CLOUDFLARE_ACCOUNT_ID: 'c', CLOUDFLARE_API_TOKEN: 't',
   })
-  assert.deepEqual(providers.map((provider) => provider.id), ['anthropic', 'openai', 'meta-muse', 'xai', 'meta-llama', 'gemini', 'cloudflare'])
+  assert.deepEqual(providers.map((provider) => provider.id), ['anthropic', 'openai', 'meta-muse', 'xai', 'meta-llama', 'gemini'])
   assert.ok(providers.every((provider) => provider.configured))
 })
 
