@@ -1,0 +1,28 @@
+# NEO AI Gateway on Render — REVIEW DRAFT. Not applied automatically.
+# This file lives outside the repo-root render.yaml on purpose, so it cannot change any existing Render service.
+# To use: create a new Blueprint in Render pointing at this path, review the plan, then approve.
+services:
+  - type: web
+    name: neo-ai-gateway
+    runtime: node
+    plan: free                 # free tier first; no paid plan without explicit approval
+    branch: main
+    autoDeployTrigger: off     # deploys are manual
+    buildCommand: npm ci --omit=dev --no-audit --no-fund
+    startCommand: node server/neo-router/ai-gateway-start.mjs
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEO_PASS_JWT_ISSUER
+        value: neo-pass
+      - key: NEO_PASS_JWT_SECRET
+        sync: false            # set in the Render dashboard; never in git
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: ANTHROPIC_MODEL
+        sync: false
+      - key: OPENAI_MODEL
+        sync: false
