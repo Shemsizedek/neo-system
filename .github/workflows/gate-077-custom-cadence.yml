@@ -1,0 +1,31 @@
+name: Gate 077 NEO Custom Cadence Scheduler
+
+on:
+  pull_request:
+    paths:
+      - 'server/neo-scheduler/**'
+      - 'registry/neo-parent-agent-scheduler.json'
+      - '.github/workflows/gate-077-custom-cadence.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'server/neo-scheduler/**'
+      - 'registry/neo-parent-agent-scheduler.json'
+      - '.github/workflows/gate-077-custom-cadence.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scheduler-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Validate scheduler registry JSON
+        run: node -e "JSON.parse(require('node:fs').readFileSync('registry/neo-parent-agent-scheduler.json','utf8'))"
+      - name: Run scheduler unit tests
+        run: node --test server/neo-scheduler/*.test.mjs

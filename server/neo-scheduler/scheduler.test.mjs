@@ -1,0 +1,130 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  cronMatches,
+  dueLanes,
+  validateSchedulerRegistry,
+  createMemoryRunStore,
+  dispatchDueLanes,
+} from './scheduler.mjs';
+
+const baseRegistry = () => ({
+  schemaVersion: 1,
+  parentAgents: [
+    { id: 'neo-social-media-agent', name: 'NEO Social Media Agent', status: 'active' },
+    { id: 'neo-advocate-agent', name: 'NEO Advocate Agent', status: 'paused' },
+    { id: 'neosync-temple-agent', name: 'NEOsync Temple Agent', status: 'active' },
+    { id: 'neo-system-health-agent', name: 'NEO System Health Agent', status: 'paused' },
+    { id: 'neo-market-agent', name: 'NEO Market Agent', status: 'active' },
+  ],
+  lanes: [{
+    id: 'test-lane',
+    parentId: 'neosync-temple-agent',
+    purpose: 'test-only no-op lane',
+    handler: 'noop',
+    sourceOfTruth: 'test fixture',
+    destinations: [],
+    approvalClass: 'A',
+    killSwitch: 'NEO_TEST_LANE_ENABLED',
+    auditDestination: 'test-memory',
+    status: 'active',
+    timeZone: 'America/Chicago',
+    cadence: { type: 'cron', expression: '*/5 * * * *' },
+    resourceLimits: { timeoutSeconds: 5 },
+  }],
+});
+
+test('parses and matches five-field cron cadence', () => {
+  assert.equal(cronMatches('*/15 8-18 * * 1-5', new Date('2026-12-02T15:30:00Z'), 'America/Chicago'), true);
+  assert.equal(cronMatches('*/15 8-18 * * 1-5', new Date('2026-12-05T15:30:00Z'), 'America/Chicago'), false);
+});
+
+test('evaluates lane cadence in its IANA timezone', () => {
+  const registry = baseRegistry();
+  assert.equal(dueLanes(registry, new Date('2026-12-02T16:05:00Z')).length, 1);
+  assert.equal(dueLanes(registry, new Date('2026-12-02T16:06:00Z')).length, 0);
+});
+
+test('handles spring-forward and fall-back local clock transitions', () => {
+  // Chicago skips 02:00–02:59 on spring-forward day.
+  assert.equal(cronMatches('30 2 * * *', new Date('2026-03-08T08:30:00Z'), 'America/Chicago'), false);
+  // Both fall-back 01:30 instants match local-clock cron semantics.
+  assert.equal(cronMatches('30 1 * * *', new Date('2026-11-01T06:30:00Z'), 'America/Chicago'), true);
+  assert.equal(cronMatches('30 1 * * *', new Date('2026-11-01T07:30:00Z'), 'America/Chicago'), true);
+});
+
+test('rejects noncanonical parent lists and malformed cadence', () => {
+  const registry = baseRegistry();
+  registry.parentAgents.pop();
+  assert.throws(() => validateSchedulerRegistry(registry), /exactly the five canonical parent agents/);
+  const invalid = baseRegistry();
+  invalid.lanes[0].cadence.expression = '61 * * * *';
+  assert.throws(() => validateSchedulerRegistry(invalid), /out-of-range/);
+});
+
+test('rejects unknown parent, missing kill switch, and unsupported schedule types', () => {
+  const unknown = baseRegistry();
+  unknown.lanes[0].parentId = 'rogue-parent';
+  assert.throws(() => validateSchedulerRegistry(unknown), /unknown parent/);
+  const noSwitch = baseRegistry();
+  noSwitch.lanes[0].killSwitch = 'bad-name!';
+  assert.throws(() => validateSchedulerRegistry(noSwitch), /invalid kill switch/);
+  const interval = baseRegistry();
+  interval.lanes[0].cadence = { type: 'interval', minutes: 5 };
+  assert.throws(() => validateSchedulerRegistry(interval), /only five-field cron cadence/);
+});
+
+test('dispatcher fails closed when kill switch is off and suppresses duplicate run keys', async () => {
+  const registry = baseRegistry();
+  const store = createMemoryRunStore();
+  let calls = 0;
+  const options = {
+    registry,
+    now: new Date('2026-12-02T16:05:00Z'),
+    handlers: { noop: async () => { calls += 1; return { ok: true }; } },
+    runStore: store,
+    authorize: async () => ({ allowed: true }),
+    audit: async () => {},
+    env: {},
+  };
+  assert.equal((await dispatchDueLanes(options))[0].status, 'kill_switch_off');
+  assert.equal(calls, 0);
+  options.env.NEO_TEST_LANE_ENABLED = 'true';
+  assert.equal((await dispatchDueLanes(options))[0].status, 'completed');
+  assert.equal((await dispatchDueLanes(options))[0].status, 'duplicate_skipped');
+  assert.equal(calls, 1);
+});
+
+test('dispatcher rejects missing authorization preflight and records failure', async () => {
+  const registry = baseRegistry();
+  const store = createMemoryRunStore();
+  const results = await dispatchDueLanes({
+    registry,
+    now: new Date('2026-12-02T16:05:00Z'),
+    handlers: { noop: async () => ({ ok: true }) },
+    runStore: store,
+    authorize: async () => ({ allowed: false }),
+    audit: async () => {},
+    env: { NEO_TEST_LANE_ENABLED: 'true' },
+  });
+  assert.equal(results[0].status, 'failed');
+  assert.equal(store.list()[0].status, 'failed');
+});
+
+test('enforces timeout even when a handler ignores AbortSignal', async () => {
+  const registry = baseRegistry();
+  registry.lanes[0].resourceLimits.timeoutSeconds = 1;
+  const store = createMemoryRunStore();
+  const results = await dispatchDueLanes({
+    registry,
+    now: new Date('2026-12-02T16:05:00Z'),
+    handlers: { noop: async () => new Promise(() => {}) },
+    runStore: store,
+    authorize: async () => ({ allowed: true }),
+    audit: async () => {},
+    env: { NEO_TEST_LANE_ENABLED: 'true' },
+  });
+  assert.equal(results[0].status, 'failed');
+  assert.equal(results[0].error, 'lane execution timed out');
+  assert.equal(store.list()[0].errorCode, 'timeout');
+});

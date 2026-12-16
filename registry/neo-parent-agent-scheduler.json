@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "description": "NEO parent-agent scheduling registry. Lanes remain disabled until their handler, durable run store, authorization preflight, audit sink, Relay intake, and explicit activation gate are verified.",
+  "parentAgents": [
+    { "id": "neo-social-media-agent", "name": "NEO Social Media Agent", "status": "active" },
+    { "id": "neo-advocate-agent", "name": "NEO Advocate Agent", "status": "paused" },
+    { "id": "neosync-temple-agent", "name": "NEOsync Temple Agent", "status": "active" },
+    { "id": "neo-system-health-agent", "name": "NEO System Health Agent", "status": "paused" },
+    { "id": "neo-market-agent", "name": "NEO Market Agent", "status": "active" }
+  ],
+  "lanes": []
+}
