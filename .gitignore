@@ -11,3 +11,4 @@ data/*.sqlite
 data/*.sqlite-*
 server/miner-production/data/*.sqlite
 server/miner-production/data/*.sqlite-*
+.env.node
