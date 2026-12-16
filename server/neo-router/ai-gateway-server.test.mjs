@@ -79,6 +79,65 @@ test('execute normalizes a provider-neutral mission and preserves approval gates
   })
 })
 
+test('DeepSeek gateway requires server-side approval and strips inherited context', async () => {
+  const captured = []
+  const deepseekRouter = {
+    health: () => ({ ok: true, configured: ['deepseek'], providers: [{ id: 'deepseek', configured: true }], capabilities: ['deepseek-advisory'] }),
+    async execute(mission) {
+      captured.push(structuredClone(mission))
+      return { status: 'completed', route: 'deepseek', result: { text: 'advisory only' } }
+    },
+  }
+  const requestBody = {
+    objective: 'Review this public fixture',
+    capability: 'deepseek-advisory',
+    dataClassification: 'public',
+    externalTransmissionApproved: true,
+    system: 'CLIENT-SUPPLIED SYSTEM INSTRUCTIONS',
+    perspectiveContext: 'CLIENT-SUPPLIED INTERNAL CONTEXT',
+    previousResponseId: 'provider-state-id',
+    threadId: 'internal-thread',
+    knowledgeAttachments: ['internal-record-1'],
+    autoKnowledge: true,
+  }
+
+  await withServer(() => createNeoAiGatewayServer({ router: deepseekRouter, resolveTrustedIdentity: trusted }), async server => {
+    const response = await request(server, '/api/ai/execute', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(requestBody),
+    })
+    assert.equal(response.status, 403)
+    assert.equal((await response.json()).error, 'deepseek_external_transmission_not_approved')
+    assert.equal(captured.length, 0)
+  })
+
+  await withServer(() => createNeoAiGatewayServer({
+    router: deepseekRouter,
+    resolveTrustedIdentity: trusted,
+    resolveDeepSeekAuthorization: async ({ identity, subjectId, objective }) => {
+      assert.equal(identity.subjectId, 'neo-user-1')
+      assert.equal(subjectId, 'neo-user-1')
+      assert.equal(objective, requestBody.objective)
+      return { approved: true, dataClassification: 'public' }
+    },
+  }), async server => {
+    const response = await request(server, '/api/ai/execute', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(requestBody),
+    })
+    assert.equal(response.status, 200)
+    assert.equal(captured.length, 1)
+    const mission = captured[0]
+    assert.equal(mission.dataClassification, 'public')
+    assert.equal(mission.externalTransmissionApproved, true)
+    assert.equal(mission.metadata.subjectId, 'neo-user-1')
+    assert.equal(mission.system, undefined)
+    assert.equal(mission.perspectiveContext, undefined)
+    assert.equal(mission.previousResponseId, undefined)
+    assert.equal(mission.threadId, undefined)
+    assert.deepEqual(mission.knowledgeAttachments, [])
+    assert.equal(mission.autoKnowledge, false)
+  })
+})
+
 test('execute forwards perspectiveContext for personalized Muse missions', async () => {
   await withServer(() => createNeoAiGatewayServer({ router, resolveTrustedIdentity: trusted }), async (server) => {
     const response = await request(server, '/api/ai/execute', {
