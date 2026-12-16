@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {authorizePatronAction as authorize} from './patron-policy.mjs';
+const base={actor:{id:'p',role:'neotherapist',verified:true},client:{id:'c',practitionerId:'p'},practitioner:{id:'p',apprenticeshipCompleted:true,authorization:'active',scopeVerified:true},consent:{clientId:'c',status:'active',programId:'NEO-NPP-001'},action:'record_session',day:1};
+test('qualified assigned practitioner',()=>assert.equal(authorize(base).allowed,true));
+test('apprentice denied',()=>assert.equal(authorize({...base,practitioner:{...base.practitioner,apprenticeshipCompleted:false}}).allowed,false));
+test('revoked practitioner denied',()=>assert.equal(authorize({...base,practitioner:{...base.practitioner,authorization:'revoked'}}).allowed,false));
+test('cross-client access denied',()=>assert.equal(authorize({...base,actor:{...base.actor,id:'other'}}).allowed,false));
+test('withdrawn consent denied',()=>assert.equal(authorize({...base,consent:{...base.consent,status:'withdrawn'}}).allowed,false));
+test('invalid day denied',()=>assert.equal(authorize({...base,day:31}).allowed,false));
+test('billing disabled',()=>assert.equal(authorize({...base,action:'billing'}).allowed,false));
+test('client books own session',()=>assert.equal(authorize({...base,action:'book',actor:{id:'c',role:'client',verified:true}}).allowed,true));
+test('completion requires all days',()=>{assert.equal(authorize({...base,action:'complete'}).allowed,false);assert.equal(authorize({...base,action:'complete',client:{...base.client,completedDays:Array.from({length:30},(_,i)=>i+1)}}).allowed,true)});
