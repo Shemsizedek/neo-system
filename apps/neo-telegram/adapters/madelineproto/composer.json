@@ -1,0 +1,15 @@
+{
+  "name": "neo/madelineproto-qualification",
+  "description": "Isolated dependency qualification only",
+  "type": "project",
+  "require": {
+    "php-64bit": ">=8.4 <8.5",
+    "danog/madelineproto": "8.23.1"
+  },
+  "config": {
+    "allow-plugins": false,
+    "sort-packages": true
+  },
+  "minimum-stability": "stable",
+  "prefer-stable": true
+}
