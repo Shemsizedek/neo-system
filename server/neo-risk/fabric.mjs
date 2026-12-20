@@ -105,6 +105,12 @@ export function liquidationRecommendation({marked=[],margin,policy={}}={}){
   }
 }
 
+// Compatibility contract for the manual-review API. No position is changed here.
+export function riskReview(input={}){
+  const review=liquidationRecommendation(input)
+  return {...review,action:review.required?'MANUAL_RISK_REVIEW':'NONE',auto_execution:false,automatic_position_reduction:false}
+}
+
 export function riskSnapshot({marked=[],varResult,stress={},margin,limitsResult,killSwitch=null}={}){
   return {
     estate:'Global Vast Estate',
@@ -117,6 +123,7 @@ export function riskSnapshot({marked=[],varResult,stress={},margin,limitsResult,
     limits:limitsResult,
     kill_switch:{active:Boolean(killSwitch?.active),id:killSwitch?.kill_switch_id||null},
     auto_liquidation:false,
+    automatic_position_reduction:false,
     generated_at:now()
   }
 }

@@ -29,6 +29,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Install locked project dependencies
+        run: npm ci
       - name: Validate autonomous recovery policy
         run: npm run neo-recovery:test
       - name: Verify Gate 103 runtime truth remains compatible

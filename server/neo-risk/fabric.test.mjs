@@ -9,3 +9,5 @@ test('margin deficit triggers risk breach',()=>{const m=marginUtilization({requi
 test('kill switch blocks otherwise allowed risk',()=>{const k=createKillSwitch({reason:'test'});assert.equal(applyKillSwitch({allowed:true},{killSwitch:k}).allowed,false)})
 test('risk deficit creates manual review only',()=>{const m=marginUtilization({required_margin:120,eligible_collateral:100});assert.equal(riskReview({marked:[],margin:m}).action,'MANUAL_RISK_REVIEW')})
 test('snapshot preserves no automatic position reduction',()=>{assert.equal(riskSnapshot({marked:[]}).automatic_position_reduction,false)})
+
+test('manual risk review never authorizes automatic position reduction',()=>{const m=marginUtilization({required_margin:120,eligible_collateral:100});const r=riskReview({marked:[{asset:'BTC',market_value:100}],margin:m});assert.equal(r.action,'MANUAL_RISK_REVIEW');assert.equal(r.auto_execution,false);assert.equal(r.automatic_position_reduction,false);assert.equal(r.deficit,20);assert.equal(riskReview({margin:marginUtilization({required_margin:0,eligible_collateral:100})}).action,'NONE')})

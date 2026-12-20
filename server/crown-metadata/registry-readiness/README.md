@@ -57,3 +57,28 @@ References:
 - https://docs.xchain.io/operations/xchain-genesis
 - https://docs.xchain.io/protocol/project-registry
 - https://tokenscan.io/api
+
+## NEO-owned host production acceptance
+
+Use the existing NEO Edge service rather than introducing a competing public
+server. The existing `deploy/neo-edge/Dockerfile` copies
+`apps/neoscan/web` into the image; its product-static handler serves
+`scan.holytemples.org` and supports the module MIME type. GitHub remains
+the source of truth. Do not change DNS or the independent Crown metadata
+origin as part of this release.
+
+1. Confirm the selected owned host is connected and qualified: OS/runtime,
+   available storage, private management route, existing service listeners,
+   deployment identity and rollback baseline. Do not expose a management port.
+2. Verify exact reviewed commit, GitHub tests and desktop/mobile acceptance.
+3. Stage the existing Edge deployment on a separate private test listener;
+   verify the NEOscan HTML, module MIME types, health and read-only status.
+   Confirm both public API paths, CORS and degraded-state behavior.
+4. Only after acceptance, promote through the existing service routing and
+   restart/rollback procedure. Check the actual public page and health path.
+   Preserve current TLS/DNS until separate authorized cutover is verified.
+5. Retain the previous release for rollback. Never activate a signing,
+   migration or wallet path as part of this registry display.
+
+This runbook does not assert a live connection to the NEO-owned host.
+The existing TokenScan monitor remains separate.
