@@ -1,6 +1,7 @@
 {
   "asset": "NOMNI",
   "name": "NOMNI",
+  "project": "NEO Crown Chain Project",
   "description": "NOMNI is a world currency and unit of account on Bitcoin. The 1 NOMNI Bill is the one-unit bill designed for the same NOMNI token. Bill artwork and denomination records are linked to a SHA-256 hash that identifies the exact artwork; individual printed bills require separate funding and redemption verification.",
   "image_title": "1 NOMNI Bill",
   "image_large": "https://crown.holytemples.org/assets/NOMNI/nomni-bill-1.jpg",
