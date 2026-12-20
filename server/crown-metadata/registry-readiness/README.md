@@ -33,6 +33,16 @@ bridge, deployment or DNS capability. Nothing is scheduled or auto-deployed.
 - XChain's separate project registry is evaluated conservatively: nonempty
   or unfamiliar registry data needs review. No assumed project membership.
 
+## NEOscan display
+
+The CLI and browser share the exact read-only audit module at
+`apps/neoscan/web/registry-audit.mjs`. NEOscan's separate panel displays the
+Counterparty authoritative asset and observed XChain identity, owner comparison,
+issuer metadata, TokenScan API registry and XChain registry independently.
+A browser CORS failure or network error reads as unverified, never zero or empty.
+No price, balances or totals are invented. No transaction controls exist.
+Run `node --test apps/neoscan/server/registry-panel.test.mjs` for UI-state tests.
+
 ## Launch gate
 
 XChain advertises January 1, 2027 for mainnet user actions; recheck docs and
