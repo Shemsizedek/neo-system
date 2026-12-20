@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "project": {
+    "name": "NEO World Currency",
+    "part_of": "Project 144",
+    "website": "https://holytemples.org/world-currency/",
+    "project_page": "https://github.com/Shemsizedek/neo-system/tree/main/docs/crown-chain/projects/neo-world-currency"
+  },
+  "assets": [
+    {
+      "asset": "NOMNI",
+      "network": "counterparty-mainnet",
+      "asset_id": "6195210",
+      "artwork": {
+        "title": "1 NOMNI Bill",
+        "image_url": "https://crown.holytemples.org/assets/NOMNI/nomni-bill-1.jpg"
+      },
+      "metadata_url": "https://crown.holytemples.org/assets/NOMNI/tokenscan.json",
+      "explorer_url": "https://tokenscan.io/asset/nomni"
+    }
+  ]
+}
