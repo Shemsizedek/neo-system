@@ -1,8 +1,8 @@
 import {callDiscovery,discoveryTools} from './sapien-workforce-preview.mjs'
 // Local JSON-RPC handler prototype; no listening socket or OAuth implementation.
 // Trusted host must supply a real verifier; never accept identity from RPC params.
-export function createDiscoveryHandler({registry,verifyAccessToken,now=Date.now}={}) {
- if(typeof verifyAccessToken!=='function'||!registry)throw new Error('trusted verifier and registry required')
+export function createDiscoveryHandler({registry,registryForPrincipal,verifyAccessToken,now=Date.now}={}) {
+ if(typeof verifyAccessToken!=='function'||(!registry&&typeof registryForPrincipal!=='function')||(registry&&registryForPrincipal))throw new Error('trusted verifier and registry required')
  return async function handle({authorization,body}={}) {
   if(typeof authorization!=='string'||!/^Bearer [^\s]{1,8192}$/.test(authorization))return {status:401}
   let principal
@@ -15,7 +15,8 @@ export function createDiscoveryHandler({registry,verifyAccessToken,now=Date.now}
   if(body.method==='tools/list')return reply({tools:structuredClone(discoveryTools)})
   if(body.method!=='tools/call')return error(-32601,'Method not supported in preview')
   try{
-   const result=callDiscovery(registry,body.params?.name,body.params?.arguments)
+   const scopedRegistry=registryForPrincipal?await registryForPrincipal(principal):registry
+   const result=await callDiscovery(scopedRegistry,body.params?.name,body.params?.arguments)
    return reply({content:[{type:'text',text:JSON.stringify(result)}]})
   }catch{return error(-32602,'Invalid discovery request')}
  }
