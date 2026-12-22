@@ -1,16 +1,4 @@
 {
-  "generatedAt": "2026-12-21T15:29:48.505Z",
-  "items": [
-    {
-      "fromId": "PAGE:3598e07d342517b83056385db7f0ccc87d9ae270e5c614b415f9780367a85fbb",
-      "toId": "SRC-WORLD-TEMPLE-WEB",
-      "kind": "DERIVES_FROM",
-      "confidence": 0.99,
-      "evidenceRefs": [
-        "https://holytemples.org/",
-        "3598e07d342517b83056385db7f0ccc87d9ae270e5c614b415f9780367a85fbb"
-      ],
-      "decision": "ACCEPTED"
-    }
-  ]
+  "generatedAt": "2026-12-22T00:39:45.657Z",
+  "items": []
 }
