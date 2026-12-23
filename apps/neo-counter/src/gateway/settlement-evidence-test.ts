@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import { evaluateEvidence, type ExpectedPayment, type ObservedPayment } from './settlement-evidence.js';
+const expected: ExpectedPayment = {chain:'regtest',txid:'a'.repeat(64),scriptPubKey:'0014'+'b'.repeat(40),sats:44372,minConfirmations:1};
+const valid: ObservedPayment = {chain:'regtest',txid:expected.txid,confirmations:1,outputs:[{scriptPubKey:expected.scriptPubKey,sats:44372}]};
+assert.equal(evaluateEvidence(expected,null),'PENDING');
+assert.equal(evaluateEvidence(expected,valid),'VERIFIED');
+assert.equal(evaluateEvidence(expected,{...valid,chain:'main'}),'REJECTED');
+assert.equal(evaluateEvidence(expected,{...valid,txid:'c'.repeat(64)}),'REJECTED');
+assert.equal(evaluateEvidence(expected,{...valid,confirmations:0}),'DETECTED');
+assert.equal(evaluateEvidence(expected,{...valid,confirmations:-1}),'REJECTED');
+assert.equal(evaluateEvidence(expected,{...valid,outputs:[{scriptPubKey:'00',sats:44372}]}),'PENDING');
+assert.equal(evaluateEvidence(expected,{...valid,outputs:[{scriptPubKey:expected.scriptPubKey,sats:44371}]}),'PENDING');
+assert.equal(evaluateEvidence(expected,{...valid,outputs:[{scriptPubKey:expected.scriptPubKey,sats:44372.5}]}),'REJECTED');
+assert.equal(evaluateEvidence({...expected,minConfirmations:0},valid),'REJECTED');
+assert.equal(evaluateEvidence({...expected,sats:0},valid),'REJECTED');
+assert.equal(evaluateEvidence(expected,{...valid,outputs:[{scriptPubKey:expected.scriptPubKey,sats:Number.MAX_SAFE_INTEGER},{scriptPubKey:expected.scriptPubKey,sats:1}]}),'REJECTED');
+assert.equal(evaluateEvidence({...expected,minConfirmations:2},valid),'DETECTED');
+console.log('13 synthetic settlement evidence assertions passed');
