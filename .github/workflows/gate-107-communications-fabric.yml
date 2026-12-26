@@ -31,6 +31,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Install locked project dependencies
+        run: npm ci
       - name: Validate communication routing
         run: npm run neo-comms:test
       - name: Verify router regression suite
