@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T13:11:31.626Z",
+  "generatedAt": "2026-12-26T21:53:56.788Z",
   "architecture": "crawler -> hash -> revision diff -> candidate graph relations -> 9-Ethereal quality gate -> Neopedia draft/review queue",
   "sources": [
     {
