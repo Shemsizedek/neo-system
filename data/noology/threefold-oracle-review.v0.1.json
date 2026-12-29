@@ -1,0 +1,268 @@
+{
+  "schema": "neo.oracle.threefold.v0.1",
+  "gate": "061",
+  "status": "REVIEW_ONLY",
+  "source": "Owner supplied chart and threefold doctrine, 2026-12-10",
+  "primary": {
+    "count": 25,
+    "registry": "nuwaubian-runes-canonical-review.v0.1.json",
+    "printedGlosses": [
+      "Self",
+      "Partnership",
+      "Spirit",
+      "Here",
+      "Strength",
+      "Secret",
+      "Difficulty",
+      "Fertility",
+      "Defense",
+      "Protection",
+      "Possession",
+      "Joy",
+      "Harvest",
+      "Opening",
+      "Spiritual Warrior",
+      "Growth",
+      "Movement",
+      "Pour Fourth",
+      "Rain",
+      "Journey",
+      "Gateway",
+      "Break-Through",
+      "Standstill",
+      "Life Force"
+    ],
+    "blank": true,
+    "chartAssetStatus": "user supplied visual reference; repository image not yet archived"
+  },
+  "power": [
+    {
+      "id": "PWR-1",
+      "name": "Ankh",
+      "meaning": "Everlasting, continuity of life",
+      "glyph": null
+    },
+    {
+      "id": "PWR-2",
+      "name": "Zed",
+      "meaning": "Backbone, stability, eternal support",
+      "glyph": null
+    },
+    {
+      "id": "PWR-3",
+      "name": "Sa",
+      "meaning": "Protection, guardianship",
+      "glyph": null
+    },
+    {
+      "id": "PWR-4",
+      "name": "Wadjet",
+      "meaning": "Inner sight, vigilance",
+      "glyph": null
+    },
+    {
+      "id": "PWR-5",
+      "name": "Ka",
+      "meaning": "The Double, soul twin, vital essence",
+      "glyph": null
+    },
+    {
+      "id": "PWR-6",
+      "name": "Khu",
+      "meaning": "Authority, chastisement, discipline",
+      "glyph": null
+    },
+    {
+      "id": "PWR-7",
+      "name": "Shen",
+      "meaning": "Eternity, endless cycle",
+      "glyph": null
+    },
+    {
+      "id": "PWR-8",
+      "name": "Thet",
+      "meaning": "Bond, divine binding",
+      "glyph": null
+    },
+    {
+      "id": "PWR-9",
+      "name": "Dub",
+      "meaning": "Transformation, becoming",
+      "glyph": null
+    },
+    {
+      "id": "PWR-10",
+      "name": "Sekhem",
+      "meaning": "Powers, raw force of will",
+      "glyph": null
+    },
+    {
+      "id": "PWR-11",
+      "name": "Ib",
+      "meaning": "Consciousness, intention",
+      "glyph": null
+    },
+    {
+      "id": "PWR-12",
+      "name": "Hepet",
+      "meaning": "Compassion, enfolding",
+      "glyph": null
+    },
+    {
+      "id": "PWR-13",
+      "name": "Sema",
+      "meaning": "Unity, harmony",
+      "glyph": null
+    },
+    {
+      "id": "PWR-14",
+      "name": "Shut",
+      "meaning": "Lightness, truth",
+      "glyph": null
+    },
+    {
+      "id": "PWR-15",
+      "name": "Djneh",
+      "meaning": "Ascension, protection",
+      "glyph": null
+    },
+    {
+      "id": "PWR-16",
+      "name": "Sistrum",
+      "meaning": "Vibration, joy, divine music",
+      "glyph": null
+    },
+    {
+      "id": "PWR-17",
+      "name": "Waas",
+      "meaning": "Authority, rulership, guidance",
+      "glyph": null
+    }
+  ],
+  "tree": [
+    {
+      "id": "TREE-1",
+      "number": "0",
+      "name": "Safed",
+      "plane": "Zero Time Point",
+      "meaning": "The Void / Source",
+      "glyph": null
+    },
+    {
+      "id": "TREE-2",
+      "number": "1",
+      "name": "Wahed",
+      "plane": "Material Plane",
+      "meaning": "Physical reality",
+      "glyph": null
+    },
+    {
+      "id": "TREE-3",
+      "number": "2",
+      "name": "Atned",
+      "plane": "Force Plane",
+      "meaning": "Energy & polarity",
+      "glyph": null
+    },
+    {
+      "id": "TREE-4",
+      "number": "3",
+      "name": "Taled",
+      "plane": "Spiritual Plane",
+      "meaning": "Spirit operations",
+      "glyph": null
+    },
+    {
+      "id": "TREE-5",
+      "number": "4",
+      "name": "Arbed",
+      "plane": "Mental Plane",
+      "meaning": "Mind, thought-forms",
+      "glyph": null
+    },
+    {
+      "id": "TREE-6",
+      "number": "5",
+      "name": "Khased",
+      "plane": "Truth Plane",
+      "meaning": "Principle & Law",
+      "glyph": null
+    },
+    {
+      "id": "TREE-7",
+      "number": "6",
+      "name": "Sated",
+      "plane": "Reality Plane",
+      "meaning": "Collective Nous",
+      "glyph": null
+    },
+    {
+      "id": "TREE-8",
+      "number": "7",
+      "name": "Sabed",
+      "plane": "Deity Plane",
+      "meaning": "God-forms, archetypes",
+      "glyph": null
+    },
+    {
+      "id": "TREE-9",
+      "number": "8",
+      "name": "Tamed",
+      "plane": "Divinity Plane",
+      "meaning": "Pure divine field",
+      "glyph": null
+    },
+    {
+      "id": "TREE-10",
+      "number": "9",
+      "name": "Tased",
+      "plane": "Soul Plane",
+      "meaning": "Individual soul",
+      "glyph": null
+    },
+    {
+      "id": "TREE-11",
+      "number": "10",
+      "name": "Ashed",
+      "plane": "Ethereal Plane",
+      "meaning": "Subtle body",
+      "glyph": null
+    },
+    {
+      "id": "TREE-12",
+      "number": "100",
+      "name": "Wahed Meya",
+      "plane": "Etheric Plane",
+      "meaning": "Higher Nous",
+      "glyph": null
+    },
+    {
+      "id": "TREE-13",
+      "number": "1000",
+      "name": "Wahed Alf",
+      "plane": "Ether Plane",
+      "meaning": "Supra-cosmic",
+      "glyph": null
+    },
+    {
+      "id": "TREE-14",
+      "number": "Infinity",
+      "name": "Huwa",
+      "plane": "Love Plane",
+      "meaning": "Absolute Nous",
+      "glyph": null
+    }
+  ],
+  "rules": {
+    "primary": "daily situational casting",
+    "power": "separate modifier; interpretive precedence without deleting base reading",
+    "tree": "advanced context and meditation",
+    "activation": "selection method and probabilities pending owner confirmation; no mixed random pool",
+    "dhikrMapping": false
+  },
+  "governance": {
+    "independentReview": "pending",
+    "production": "blocked",
+    "hostingChanges": false
+  }
+}
