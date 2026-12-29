@@ -1,0 +1,6 @@
+{
+  "name": "NEO Node Lab",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "remoteUser": "node",
+  "postCreateCommand": "npm test"
+}
